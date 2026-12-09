@@ -17,7 +17,12 @@ int main(void) {
         {0.0f,5,"0.00000"},{-0.0f,4,"0.0000"},{2.818181818f,5,"2.81818"},
         {0.999999f,4,"1.0000"},{1.5f,0,"2"},
         {4294967040.0f,4,"4294967040.0000"},{-4294967040.0f,5,"-4294967040.00000"},
-        {NAN,4,""},{INFINITY,4,""},{1e20f,4,""},{1.0f,6,""}
+        {0.010006f,6,"0.010006"},{0.003548387f,6,"0.003548"},
+        {0.0078125f,6,"0.007813"},{-0.0078125f,6,"-0.007813"},
+        {0.000022f,6,"0.000022"},{-0.000022f,6,"-0.000022"},
+        {0.9999996f,6,"1.000000"},{0.0f,6,"0.000000"},
+        {4294967040.0f,6,"4294967040.000000"},{-4294967040.0f,6,"-4294967040.000000"},
+        {NAN,4,""},{INFINITY,4,""},{1e20f,4,""},{1.0f,7,""}
     };
     for (size_t i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
         length=0;text[0]=0;a2d_writer_float(&writer,cases[i].value,cases[i].digits);
@@ -25,5 +30,5 @@ int main(void) {
     }
     length=0;text[0]=0;a2d_writer_uint(&writer,UINT32_MAX);a2d_writer_newline(&writer);
     if(strcmp(text,"4294967295\r\n"))return 1;
-    puts("16 C numeric formatting cases passed");return 0;
+    printf("%u C numeric formatting cases passed\n", (unsigned)(sizeof(cases)/sizeof(cases[0])+1));return 0;
 }

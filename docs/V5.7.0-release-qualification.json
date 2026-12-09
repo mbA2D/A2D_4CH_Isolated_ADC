@@ -1,0 +1,77 @@
+{
+  "version": "V5.7.0",
+  "release_date": "2026-12-09",
+  "firmware_flavor": "normal",
+  "binary_bytes": 46268,
+  "binary_sha256": "b3bed8a0d2d6d8b8af1a68cb0c84a62a9ecc96a9cffaabc65a75b32600064432",
+  "application_origin": "0x08002000",
+  "application_limit_exclusive": "0x0800F800",
+  "rs485_baud": 230400,
+  "build_options": {
+    "A2D_SKEW_DIAGNOSTIC": false,
+    "A2D_IDENTITY_MIGRATION_SERVICE": false
+  },
+  "build": {
+    "clean_rebuild": "passed",
+    "compiler": "Arm GNU 10.3.1",
+    "ram_bytes": 8776
+  },
+  "software_checks": {
+    "native": "passed",
+    "application_groups": 73,
+    "portable_scpi_groups": 16,
+    "normal_services_groups": 22,
+    "service_only_storage_groups": 24,
+    "numeric_format_cases": 26,
+    "python_tests": 79,
+    "python": "passed"
+  },
+  "normal_hardware_evidence": {
+    "two_board_hub_checks": "passed",
+    "gateway_directions": "both",
+    "initial_broadcast_acquisitions": 600,
+    "clean_eight_channel_scans": 7200,
+    "clean_channel_values": 57600,
+    "post_identity_migration_link_checks": {
+      "USB_query_replies": 1332,
+      "forwarded_queries": 466,
+      "remote_USB_comparisons": 218,
+      "forwarded_setter_checks": 72,
+      "ordered_burst_replies": 96,
+      "simultaneous_USB_RS485_rounds": 200,
+      "highest_address_channel_checks": 48
+    },
+    "post_identity_migration_broadcast_checks": {
+      "broadcast_configuration": 102,
+      "invalid_broadcast_rejected": 6,
+      "ordinary_usb_trigger_stays_local": 2,
+      "early_read_not_ready": 2,
+      "broadcast_acquisitions": 60,
+      "real_channel_samples": 480,
+      "raw_channel_samples": 480
+    },
+    "normal_restored_after_all_service_tests": true,
+    "locked_serials": [
+      "2650001",
+      "2650002"
+    ],
+    "calibration_hardware_identity_settings_preserved": true
+  },
+  "limits": [
+    "Inputs unconnected; no absolute voltage accuracy qualification",
+    "Current V5.7.0 has no multi-hour soak qualification; earlier V5.4.0 soak applies only to its frozen image",
+    "Two boards do not qualify 32-board electrical loading or timing",
+    "Analog sampling aperture is not measured; separate diagnostic digital timing evidence is not a normal firmware timing guarantee"
+  ],
+  "release_package": {
+    "normal_firmware_only": true,
+    "diagnostic_builds_included": false,
+    "identity_migration_builds_included": false,
+    "method": "Explicit image/tool/document/license whitelist; embedded special-build markers rejected"
+  },
+  "evidence": [
+    "V5.7.0-validation-2026-12-08.json",
+    "clean-scan-validation-2026-12-09.json",
+    "identity-migration-validation-2026-12-08.json"
+  ]
+}

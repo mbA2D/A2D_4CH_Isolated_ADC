@@ -32,7 +32,7 @@ def run(args):
             connection.write((text + "\n").encode("ascii"))
             check("completed " + text, query("*IDN?") == identity)
         check("nominal V2 calibration before persistence test", query("CAL? 0") == factory)
-        check("base address before persistence test", query("INSTR:RS485?") == "0")
+        check("base address before persistence test", query("INSTR:RS485?") == "1")
         try:
             command("CAL:VOLT 1,0,-0.125,2.75,0.875")
             check("RAM calibration applied", query("CAL? 1") == "-0.12500,2.75000")
@@ -40,7 +40,7 @@ def run(args):
             check("calibration unchanged by rejected query", query("CAL? 1") == "-0.12500,2.75000")
             check("save query rejected", expect_error(connection, identity, "CAL:SAVE 0?", -102) == -102)
             check("address query on setter rejected", expect_error(connection, identity, "INSTR:RS485:SET 7?", -102) == -102)
-            check("address unchanged by rejected query", query("INSTR:RS485?") == "0")
+            check("address unchanged by rejected query", query("INSTR:RS485?") == "1")
             command("CAL:SAVE 1")
             command("*RST")
             check("calibration persisted after reset", query("CAL? 1") == "-0.12500,2.75000")
@@ -52,14 +52,14 @@ def run(args):
             # Restore the nominal V2 state explicitly; never reconstruct floats from lossy display values.
             command("CAL:RESET 0")
             command("CAL:SAVE 0")
-            command("INSTR:RS485:SET 0")
+            command("INSTR:RS485:SET 1")
             command("INSTR:RS485:SAVE")
             command("*RST")
         check("nominal calibration restored and persisted", query("CAL? 0") == factory)
-        check("base address restored and persisted", query("INSTR:RS485?") == "0")
+        check("base address restored and persisted", query("INSTR:RS485?") == "1")
     report = {"time_utc": datetime.now(timezone.utc).isoformat(), "identity": identity,
               "usb_serial": descriptor.serial_number, "usb_location": descriptor.location,
-              "checks": checks, "calibration": factory, "address": "0", "passed": True}
+              "checks": checks, "calibration": factory, "address": "1", "passed": True}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 

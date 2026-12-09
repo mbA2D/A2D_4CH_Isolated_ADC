@@ -5,7 +5,6 @@ I2C_HandleTypeDef hi2c1;
 UART_HandleTypeDef huart3;
 
 void Error_Handler(void) { __disable_irq();for(;;) {} }
-uint32_t A2D_millis(void) { return HAL_GetTick(); }
 void A2D_delay(uint32_t ms) { HAL_Delay(ms); }
 uint32_t A2D_irq_lock(void) { uint32_t mask=__get_PRIMASK();__disable_irq();return mask; }
 void A2D_irq_unlock(uint32_t mask) { __set_PRIMASK(mask); }
@@ -42,11 +41,11 @@ static void clocks(void) {
     if(HAL_RCCEx_PeriphCLKConfig(&usb)!=HAL_OK)Error_Handler();
 }
 static void peripherals(void) {
-    __HAL_RCC_AFIO_CLK_ENABLE();__HAL_AFIO_REMAP_SWJ_NOJTAG();
+    __HAL_RCC_AFIO_CLK_ENABLE();__HAL_AFIO_REMAP_TIM3_DISABLE();__HAL_AFIO_REMAP_SWJ_NOJTAG();
     __HAL_RCC_GPIOA_CLK_ENABLE();__HAL_RCC_GPIOB_CLK_ENABLE();__HAL_RCC_GPIOC_CLK_ENABLE();
     GPIO_InitTypeDef pin={0};pin.Mode=GPIO_MODE_OUTPUT_PP;pin.Speed=GPIO_SPEED_FREQ_LOW;
     pin.Pin=GPIO_PIN_13;HAL_GPIO_Init(GPIOC,&pin);A2D_set_led(false);
-    pin.Pin=GPIO_PIN_1;HAL_GPIO_Init(GPIOB,&pin);A2D_set_rs485_receive(true);
+    pin.Pin=GPIO_PIN_1;HAL_GPIO_Init(GPIOB,&pin);HAL_GPIO_WritePin(GPIOB,GPIO_PIN_1,GPIO_PIN_RESET);
     __HAL_RCC_I2C1_CLK_ENABLE();pin.Pin=GPIO_PIN_6|GPIO_PIN_7;pin.Mode=GPIO_MODE_AF_OD;pin.Speed=GPIO_SPEED_FREQ_HIGH;
     HAL_GPIO_Init(GPIOB,&pin);
     hi2c1.Instance=I2C1;hi2c1.Init.ClockSpeed=100000;hi2c1.Init.DutyCycle=I2C_DUTYCYCLE_2;

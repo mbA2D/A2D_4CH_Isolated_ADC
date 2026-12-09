@@ -80,8 +80,8 @@ def run(args):
         report["checks"].append("RST reloads settings without clearing errors")
 
         rig.install_canaries()
-        rig.command("INSTR:RS485:SET 0")
-        rig.address = "0"
+        rig.command("INSTR:RS485:SET 1")
+        rig.address = "1"
         then = time.monotonic()
         rig.query("MEAS:VOLT? 5", 1101)
         report["forward_timeout_seconds"] = round(time.monotonic() - then, 3)

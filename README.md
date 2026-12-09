@@ -1,17 +1,58 @@
+> Current release: [V5.7.0 silent broadcasts](docs/manual.md#broadcast-trigger-and-configuration), with [manufacturing identity lock](docs/hardware-identity.md) and [ID-free RS485](docs/id-free-rs485.md).
+
+Both physical units passed the [V5.4.0 four-hour hub qualification and power checks](docs/V5.4.0-qualification-2026-11-25.md).
+
+The 2026-11-30 development follow-up reports both voltage queries to six decimal
+places. This follow-up is separate from the frozen four-decimal image qualified
+on 2026-11-25.
+
 # A2D 4CH Isolated ADC firmware
 
-V5.0.1 uses STM32F1 HAL and CMake/Ninja, with no Arduino
+The V5.7.0 firmware uses STM32F1 HAL and CMake/Ninja, with no Arduino
 or PlatformIO build dependency. One common firmware image serves every unit;
-the four-digit device serial is provisioned once in persistent flash. The
-installed Maple bootloader and USB field-update workflow are retained.
+the YYWWNNN device serial and hardware revision are provisioned once in persistent flash. The
+installed Maple bootloader and USB field-update workflow are retained. Existing
+four-digit identities are preserved. YYWW uses ISO weeks, and NNN is 001–999
+within each week; manufacturing assigns the sequence.
 
-For setup, all 23 commands, calibration, errors and host examples, use the
-**[User and Programming Manual](docs/manual.md)** for V5.0.1.
+For setup, all 29 commands, calibration, errors and host examples, use the
+**[User and Programming Manual](docs/manual.md)** for V5.7.0.
 
 RS485 defaults to **230400 baud, 8N1**. Update every board on a bus to the
-same rate. The [V5.0.1 release](https://github.com/mbA2D/A2D_4CH_Isolated_ADC/releases/tag/V5.0.1)
+same rate. The [V5.7.0 release](https://github.com/mbA2D/A2D_4CH_Isolated_ADC/releases/tag/V5.7.0)
 provides a common image and update package. Older V2.1.3 binaries remain specific
 to unit0003; the newer image reads each unit's provisioned serial from flash.
+
+V5.3.0 keeps USB chain channels 1–4,5–8,9–12, etc., and translates them to
+board-local RS485 channels 1–4. Addressed RS485 channel 0 group operations now
+match USB. Board addresses are 1–32: address 1 is the gateway, address 2 owns
+USB channels 5–8, and address 32 owns channels 125–128. Old saved addresses
+shift up by one once, preserving calibration and serial metadata.
+V5.3.0 removes request IDs and adds completion OK/ERR replies for every addressed
+command. Update every bus board together; older wire formats cannot be mixed. See [one-based addressing and validation](docs/one-based-addresses.md).
+
+V5.7.0 adds silent address-0 broadcasts for `*TRG` and gain/rate/mode setters.
+The address-1 USB gateway exposes `BROAD:TRIG`, `BROAD:GAIN`, `BROAD:DR` and
+`BROAD:MODE`; configuration channels are local 0–4. No fixed post-broadcast
+wait is imposed. Read results after conversion; silence does not confirm
+all-board success. See [broadcast examples and timing limits](docs/manual.md#broadcast-trigger-and-configuration).
+Both units passed the [V5.7.0 two-board hub check](docs/V5.7.0-hub-check-2026-12-08.md),
+including 600 broadcast acquisitions in both gateway directions. Sampling-time
+spread remains unmeasured; the older soak qualification remains specific to its frozen image.
+
+The [clean eight-channel benchmark](docs/clean-scan-benchmark-2026-12-09.md)
+measured 11.37–11.49 ms continuous collection and 17.43–17.67 ms fresh
+broadcast-triggered collection at 240 SPS, without verification queries inside
+timed scans. Channel delivery offsets are recorded separately from unmeasured
+ADC sampling skew. All original settings were restored.
+
+## Release package
+
+The [V5.7.0 release](https://github.com/mbA2D/A2D_4CH_Isolated_ADC/releases/tag/V5.7.0)
+contains only normal application firmware, update helpers, licenses and normal
+user documentation. Diagnostic and one-time identity-migration images are
+excluded. Their separate opt-in sources remain in this repository for reproducing
+test evidence. See [release notes](docs/release-notes-V5.7.0.md).
 
 ## Build
 
@@ -44,7 +85,7 @@ startup assembly. The target build uses the C compiler/linker and no C++ runtime
 ## USB update and manufacturing identity
 
 Copy `upload.local.json.example` to `upload.local.json`, enter the target COM
-port, four-digit instrument serial, USB chip UID and local DFU tool paths.
+port, exact instrument serial (YYWWNNN or an existing four-digit identity), USB chip UID and local DFU tool paths.
 The ignored local file identifies the target; it does not change the binary.
 Close serial monitors, build, then run:
 
@@ -63,15 +104,22 @@ At manufacturing, use SWD to install the existing Maple bootloader plus the
 application, then explicitly provision identity over USB:
 
 ```powershell
-.\.venv\Scripts\python.exe tools/provision_identity.py --port COM_TARGET --serial NNNN --usb-serial TARGET_USB_UID
+.\.venv\Scripts\python.exe tools/provision_identity.py --port COM_TARGET --serial YYWWNNN --usb-serial TARGET_USB_UID --hardware-revision 1.0
 ```
 
-`SYST:SER:SET NNNN` accepts exactly four digits and is USB-only. It is silent,
+`SYST:SER:SET YYWWNNN,1.0` provisions a seven-digit ISO week-year/week/sequence serial and hardware revision
+together and is USB-only. It is silent,
 like other setters. After it completes, query `SYST:ERR?` for success/failure
-and `*IDN?` to read back the provisioned serial. Repeating the same number is
-safe; a different number queues error1003 (identity locked). Calibration reset/save, address changes and application updates
-preserve the serial. A mass erase can remove it; this is a software lock, not
-OTP hardware protection. See [migration details](docs/hal-migration.md).
+and `*IDN?` to read back both revisions in its fourth field. Identity remains
+editable until manufacturing finishes. Run `SYST:SER:LOCK` then verify
+`SYST:SER:LOCK?` returns `1`; the CLI helper performs this final step when
+called with `--lock`. After locking, every identity setter queues error1003,
+including attempts to write the same values. There is no unlock command.
+Calibration reset/save, address changes and application updates preserve identity
+and its lock. Previously provisioned units migrate as locked; blank units start
+unlocked. A single normal firmware image handles both phases. A mass erase can remove them; this is a software lock, not
+OTP hardware protection. See [hardware identity and migration](docs/hardware-identity.md)
+and the earlier [HAL migration details](docs/hal-migration.md).
 
 Never infer an update target from its COM number alone. Check both its USB UID
 and instrument serial. The [update guide](docs/updating-firmware.md) describes
@@ -108,7 +156,7 @@ SCPI-like interface. See [migration and verification](docs/scpi-syntax.md).
 
 ## Queried errors in V5.0.0
 
-The firmware sends data only in response to queries. Failed setters and failed
+On USB, the firmware sends data only in response to queries. Failed setters and failed
 queries queue an error without sending an automatic error line. Setters also
 send no `OK` acknowledgement. After a failed query times out, use `SYST:ERR?`
 to retrieve its error. Each read removes the oldest entry; an empty queue returns
@@ -118,8 +166,8 @@ The eight-entry queue uses RAM only and survives USB close/open and `*RST`.
 Overflow preserves the oldest seven errors and records `-350,"Queue overflow"`
 as the eighth. The queue belongs to the board and is shared by USB and addressed
 RS485 access. The USB master's `SYST:ERR?` does not query other boards' queues.
-Status registers, completion commands and RS485 setter acknowledgements remain
-deferred. See [error codes, host migration and tests](docs/scpi-errors.md).
+Status registers and SCPI completion commands remain deferred. V5.3.0 adds
+RS485 completion acknowledgements, described in the current manual. See [error codes, host migration and tests](docs/scpi-errors.md).
 
 ## Architecture
 
@@ -136,10 +184,10 @@ Peripheral I/O uses `A2D_HAL.h` and small C callback/context adapters; the flash
 | `lib/A2D_Scpi` | Portable parser and bounded line reader; no HAL/ADC dependency |
 | `A2D_Protocol` | Command table, arguments, ranges and channel rules |
 | `A2D_Dispatcher` | Execute commands and format complete replies |
-| `A2D_Transport` | USB reply bounds, RS485 addressing/request IDs/timeouts |
+| `A2D_Transport` | USB reply bounds, RS485 addressing/completion replies/timeouts |
 | `A2D_Measurement` | MCP3425 conversions and configuration checks |
 | `A2D_Calibration` | Calibration math and range checks |
-| `A2D_SettingsStore`, `A2D_Flash` | CRC journal, calibration/address/serial and durable request IDs |
+| `A2D_SettingsStore`, `A2D_Flash` | CRC journal, calibration/address/serial |
 | `A2D_IO`, `A2D_USB_Bootloader` | Small numeric writer and deferred bootloader request |
 | `hal/src/uart.c` | Circular DMA receive, UART fault recovery and RS485 turnaround |
 
@@ -171,7 +219,7 @@ passed mixed USB/ADC/RS485 stress from 115,200 through 1 Mbaud, then returned to
 normal 57,600-baud firmware with their original settings and calibration readbacks.
 That historical bench image predates the release's 230400-baud default.
 The [release review](docs/V5.0.1-review-2026-11-23.md) records independent
-UART/DMA and system findings and their dispositions. The final release's
+UART/DMA and system findings and their dispositions. V5.0.1's
 four-hour qualification and repeat hub updates are recorded in
 [the release qualification](docs/V5.0.1-qualification-2026-11-23.md).
 
@@ -183,3 +231,23 @@ retain the previous build instructions and test records.
 The earlier [V3.0.0 HAL migration report](docs/hal-migration.md) records the C++
 checkpoint. V3.1.0 preserves its commands and 60-byte settings/serial journal;
 no recalibration or provisioning is needed for the C update.
+
+## Development-unit identity migration
+
+The two development boards now use serials **2650001** (formerly 0001) and
+**2650002** (formerly 0003). Their USB chip identifiers and COM ports are unchanged.
+Both are locked and run the unchanged normal V5.7.0 image. Calibration, hardware
+revision and settings were preserved. The [one-time migration](service/identity_migration/README.md)
+used a separate service image; its commands are absent from normal firmware.
+See the [allocation ledger](docs/development-unit-serials.json) and
+[verification record](docs/identity-migration-validation-2026-12-08.json).
+
+## ADC start/completion timing diagnostic
+
+A [separate diagnostic experiment](docs/adc-skew-diagnostic-2026-12-09.md)
+measured I2C start-command and ADC ready-flag timing across both boards, using
+existing pin hardware capture and no external equipment. Broadcast command-start
+skew had an observed software upper bound of 0.34 ms in this experiment. Completion spreads were larger,
+and continuous results drifted over successive conversions. These digital timing
+bounds do not measure exact analog aperture. Normal V5.7.0 and original settings
+were restored on both boards.

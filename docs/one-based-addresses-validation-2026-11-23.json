@@ -1,0 +1,399 @@
+{
+  "version": "V5.2.0",
+  "status": "unreleased development",
+  "branch": "rs485-local-channels",
+  "base_commit": "471e2c6862556c66f5d03c01b96f6d9a296b76f5",
+  "evidence_directory": "D:\\Documents\\A2D\\Projects\\003 - Isolated 4CH ADC\\Validation\\2026-11-23_One_Based_Addresses",
+  "image": {
+    "sha256": "e291e273a76347a303d06cbf46c8a65730363505feff4dcd04d593840f7db238",
+    "bytes": 43396,
+    "ram_with_reserve_bytes": 8696
+  },
+  "native": {
+    "passed": true,
+    "portable_scpi_groups": 16,
+    "application_groups": 53,
+    "all_driver_settings_service_suites_passed": true,
+    "python_tests": 39,
+    "native_log_sha256": "17f43642cdb1295ae9bf2959376c5110620922b5d885b9939a7d7437badb2813",
+    "python_log_sha256": "222b46c4d4ca0b699167e0fd6b448367595437a0d5497d0a2444014d189bcbb9",
+    "frozen_sources_sha256": "38316375525f245293a5960e8ccc02affe36ae0d1b4c6e746af62d87e4a98464"
+  },
+  "hardware_setup": {
+    "boards": [
+      "0003",
+      "0001"
+    ],
+    "connection": "original shared USB hub",
+    "rs485_baud": 230400,
+    "rs485_cable": "approximately 50cm CAT5e pair",
+    "termination": "enabled at both physical ends",
+    "masters": "one at a time"
+  },
+  "functional": {
+    "passed": true,
+    "restored": true,
+    "seconds": 26.699,
+    "counts": {
+      "USB_query_replies": 7514,
+      "forwarded_queries": 2882,
+      "remote_USB_comparisons": 2138,
+      "forwarded_setter_checks": 72,
+      "ordered_burst_replies": 96,
+      "simultaneous_USB_RS485_rounds": 200,
+      "highest_address_channel_checks": 48,
+      "all_address_checked_setters": 496,
+      "all_address_channel_matrix_boards": 62
+    },
+    "directions": [
+      {
+        "master": "0003",
+        "peer": "0001",
+        "address": 2,
+        "readings": {
+          "1": -0.0013,
+          "2": 0.0028,
+          "3": -0.0015,
+          "4": 0.0001
+        },
+        "missing_peer_seconds": 1.003
+      },
+      {
+        "master": "0003",
+        "peer": "0001",
+        "matrix": "USB channels5..128 / RS485 destinations2..32, local channels1..4",
+        "passed": true
+      },
+      {
+        "master": "0001",
+        "peer": "0003",
+        "address": 2,
+        "readings": {
+          "1": 0.0,
+          "2": 0.0,
+          "3": 0.0,
+          "4": 0.0004
+        },
+        "missing_peer_seconds": 1.003
+      },
+      {
+        "master": "0001",
+        "peer": "0003",
+        "matrix": "USB channels5..128 / RS485 destinations2..32, local channels1..4",
+        "passed": true
+      }
+    ],
+    "forwarded_query_latency_ms": {
+      "median": 3.321,
+      "maximum": 65.946
+    }
+  },
+  "stress": {
+    "passed": true,
+    "restored": true,
+    "seconds": 900.573,
+    "requested_active_seconds": 900.0,
+    "counts": {
+      "max_host_activity_gap_ms": 1004,
+      "USB_query_replies": 249327,
+      "canary_rounds": 1338,
+      "forwarded_queries": 195765,
+      "maximum_forwarded_payloads": 20971,
+      "ordered_burst_replies": 41888,
+      "mixed_USB_RS485_rounds": 5236,
+      "checked_forwarded_setters": 2620,
+      "checked_GAIN_channel1_setters": 220,
+      "checked_DR_channel1_setters": 220,
+      "checked_MODE_channel1_setters": 218,
+      "checked_GAIN_channel2_setters": 218,
+      "checked_DR_channel2_setters": 218,
+      "checked_MODE_channel2_setters": 218,
+      "checked_GAIN_channel3_setters": 218,
+      "checked_DR_channel3_setters": 218,
+      "checked_MODE_channel3_setters": 218,
+      "checked_GAIN_channel4_setters": 218,
+      "checked_DR_channel4_setters": 218,
+      "checked_MODE_channel4_setters": 218,
+      "direct_and_calibrated_measurement_checks": 60,
+      "frozen_single_shot_measurement_checks": 60,
+      "missing_peer_recoveries": 14,
+      "verified_pending_transaction_cancellations": 10,
+      "delayed_peer_reply_session_recoveries": 10,
+      "delayed_peer_reply_recoveries_master_0003": 5,
+      "master_session_recoveries": 10,
+      "peer_USB_backpressure_rounds": 6,
+      "peer_USB_writes_backpressured": 6,
+      "address32_rounds": 8,
+      "oversized_USB_recoveries": 8,
+      "fragmented_USB_RS485_recoveries": 4,
+      "actual_USB_port_reopens": 4,
+      "delayed_peer_reply_recoveries_master_0001": 5
+    },
+    "directions": [
+      {
+        "master": "0003",
+        "peer": "0001",
+        "active_seconds": 450.024,
+        "loops": 86159,
+        "forwarded_queries": 100680
+      },
+      {
+        "master": "0001",
+        "peer": "0003",
+        "active_seconds": 450.025,
+        "loops": 81352,
+        "forwarded_queries": 95085
+      }
+    ],
+    "latency_ms": {
+      "median": 3.308,
+      "max": 60.182
+    },
+    "trace_sha256": "566617e80d550fc92e0bd0f5eb0b3df0d20877a589d17916b2fbf1686d77b22b",
+    "trace_records": 205019
+  },
+  "post_repeat_link": {
+    "passed": true,
+    "restored": true,
+    "seconds": 14.08,
+    "counts": {
+      "USB_query_replies": 2204,
+      "forwarded_queries": 898,
+      "remote_USB_comparisons": 650,
+      "forwarded_setter_checks": 72,
+      "ordered_burst_replies": 96,
+      "simultaneous_USB_RS485_rounds": 200,
+      "highest_address_channel_checks": 48
+    },
+    "directions": [
+      {
+        "master": "0003",
+        "peer": "0001",
+        "address": 2,
+        "readings": {
+          "1": -0.0013,
+          "2": 0.0028,
+          "3": -0.0015,
+          "4": 0.0001
+        },
+        "missing_peer_seconds": 1.003
+      },
+      {
+        "master": "0001",
+        "peer": "0003",
+        "address": 2,
+        "readings": {
+          "1": 0.0,
+          "2": 0.0,
+          "3": 0.0,
+          "4": 0.0004
+        },
+        "missing_peer_seconds": 1.003
+      }
+    ]
+  },
+  "units": {
+    "0003": {
+      "usb_serial": "4977386D3659",
+      "usb_location": "1-10.4.1.1.1.4",
+      "old_identity": "A2D Electronics,4CH Isolated ADC,0003,V5.1.0",
+      "old_live_address": "0",
+      "saved_after_first_upload": {
+        "time_utc": "2026-11-24T03:32:55.404493+00:00",
+        "port": "COM10",
+        "usb_serial": "4977386D3659",
+        "usb_location": "1-10.4.1.1.1.4",
+        "identity": "A2D Electronics,4CH Isolated ADC,0003,V5.2.0",
+        "settings_view": "stored_after_reload",
+        "queries": {
+          "INSTR:RS485?": "1",
+          "CAL? 0": "0.00000,2.81818,0.00000,2.81818,0.00000,2.81818,0.00000,2.81818",
+          "MEAS:VOLT? 0": "0.0000,0.0000,0.0000,0.0005",
+          "MEAS:VOLT:ADC? 0": "0.0000,0.0000,0.0000,0.0002"
+        }
+      },
+      "repeat_upload": {
+        "stage": "application_verified",
+        "time_utc": "2026-11-24T03:49:54.263579+00:00",
+        "elapsed_seconds": 4.524,
+        "identity": "A2D Electronics,4CH Isolated ADC,0003,V5.2.0",
+        "port": "COM10",
+        "settings_preserved": true,
+        "address_before": "1",
+        "address_after": "1",
+        "address_migrated": false
+      },
+      "final_verification": {
+        "live_before_reload": {
+          "time_utc": "2026-11-24T03:50:48.376231+00:00",
+          "port": "COM10",
+          "usb_serial": "4977386D3659",
+          "usb_location": "1-10.4.1.1.1.4",
+          "identity": "A2D Electronics,4CH Isolated ADC,0003,V5.2.0",
+          "settings_view": "live",
+          "queries": {
+            "INSTR:RS485?": "1",
+            "CAL? 0": "0.00000,2.81818,0.00000,2.81818,0.00000,2.81818,0.00000,2.81818",
+            "MEAS:VOLT? 0": "0.0000,0.0000,0.0000,0.0004",
+            "MEAS:VOLT:ADC? 0": "0.0000,0.0000,0.0000,0.0001"
+          },
+          "configuration": {
+            "GAIN": [
+              "1",
+              "1",
+              "1",
+              "1"
+            ],
+            "DR": [
+              "15",
+              "15",
+              "15",
+              "15"
+            ],
+            "MODE": [
+              "1",
+              "1",
+              "1",
+              "1"
+            ]
+          }
+        },
+        "saved_after_reload": {
+          "time_utc": "2026-11-24T03:50:48.543989+00:00",
+          "port": "COM10",
+          "usb_serial": "4977386D3659",
+          "usb_location": "1-10.4.1.1.1.4",
+          "identity": "A2D Electronics,4CH Isolated ADC,0003,V5.2.0",
+          "settings_view": "stored_after_reload",
+          "queries": {
+            "INSTR:RS485?": "1",
+            "CAL? 0": "0.00000,2.81818,0.00000,2.81818,0.00000,2.81818,0.00000,2.81818",
+            "MEAS:VOLT? 0": "0.0000,0.0000,0.0000,0.0004",
+            "MEAS:VOLT:ADC? 0": "0.0000,0.0000,0.0000,0.0001"
+          }
+        },
+        "expected_saved_address": "1",
+        "saved_baseline_matches": true,
+        "invalid_addresses_rejected_without_mutation": [
+          0,
+          33
+        ],
+        "final": {
+          "*IDN?": "A2D Electronics,4CH Isolated ADC,0003,V5.2.0",
+          "INSTR:RS485?": "1",
+          "CAL? 0": "0.00000,2.81818,0.00000,2.81818,0.00000,2.81818,0.00000,2.81818",
+          "INSTR:GAIN? 0": "1,1,1,1",
+          "INSTR:DR? 0": "15,15,15,15",
+          "INSTR:MODE? 0": "1,1,1,1",
+          "MEAS:VOLT? 0": "0.0000,0.0000,0.0000,0.0004",
+          "MEAS:VOLT:ADC? 0": "0.0000,0.0000,0.0000,0.0001",
+          "SYST:ERR?": "0,\"No error\""
+        }
+      }
+    },
+    "0001": {
+      "usb_serial": "4976386E3659",
+      "usb_location": "1-10.4.1.1.1.1",
+      "old_identity": "A2D Electronics,4CH Isolated ADC,0001,V5.1.0",
+      "old_live_address": "0",
+      "saved_after_first_upload": {
+        "time_utc": "2026-11-24T03:33:00.483202+00:00",
+        "port": "COM9",
+        "usb_serial": "4976386E3659",
+        "usb_location": "1-10.4.1.1.1.1",
+        "identity": "A2D Electronics,4CH Isolated ADC,0001,V5.2.0",
+        "settings_view": "stored_after_reload",
+        "queries": {
+          "INSTR:RS485?": "1",
+          "CAL? 0": "0.00053,2.83073,-0.00093,2.82885,0.00052,2.81886,0.00002,2.81292",
+          "MEAS:VOLT? 0": "-0.0013,0.0028,-0.0015,0.0001",
+          "MEAS:VOLT:ADC? 0": "0.0001,0.0001,0.0000,0.0001"
+        }
+      },
+      "repeat_upload": {
+        "stage": "application_verified",
+        "time_utc": "2026-11-24T03:49:59.223775+00:00",
+        "elapsed_seconds": 4.524,
+        "identity": "A2D Electronics,4CH Isolated ADC,0001,V5.2.0",
+        "port": "COM9",
+        "settings_preserved": true,
+        "address_before": "1",
+        "address_after": "1",
+        "address_migrated": false
+      },
+      "final_verification": {
+        "live_before_reload": {
+          "time_utc": "2026-11-24T03:50:48.461094+00:00",
+          "port": "COM9",
+          "usb_serial": "4976386E3659",
+          "usb_location": "1-10.4.1.1.1.1",
+          "identity": "A2D Electronics,4CH Isolated ADC,0001,V5.2.0",
+          "settings_view": "live",
+          "queries": {
+            "INSTR:RS485?": "1",
+            "CAL? 0": "0.00053,2.83073,-0.00093,2.82885,0.00052,2.81886,0.00002,2.81292",
+            "MEAS:VOLT? 0": "-0.0013,0.0028,-0.0015,0.0001",
+            "MEAS:VOLT:ADC? 0": "0.0001,0.0001,0.0000,0.0001"
+          },
+          "configuration": {
+            "GAIN": [
+              "1",
+              "1",
+              "1",
+              "1"
+            ],
+            "DR": [
+              "15",
+              "15",
+              "15",
+              "15"
+            ],
+            "MODE": [
+              "1",
+              "1",
+              "1",
+              "1"
+            ]
+          }
+        },
+        "saved_after_reload": {
+          "time_utc": "2026-11-24T03:50:48.688950+00:00",
+          "port": "COM9",
+          "usb_serial": "4976386E3659",
+          "usb_location": "1-10.4.1.1.1.1",
+          "identity": "A2D Electronics,4CH Isolated ADC,0001,V5.2.0",
+          "settings_view": "stored_after_reload",
+          "queries": {
+            "INSTR:RS485?": "1",
+            "CAL? 0": "0.00053,2.83073,-0.00093,2.82885,0.00052,2.81886,0.00002,2.81292",
+            "MEAS:VOLT? 0": "-0.0013,0.0028,-0.0015,0.0001",
+            "MEAS:VOLT:ADC? 0": "0.0001,0.0001,0.0000,0.0001"
+          }
+        },
+        "expected_saved_address": "1",
+        "saved_baseline_matches": true,
+        "invalid_addresses_rejected_without_mutation": [
+          0,
+          33
+        ],
+        "final": {
+          "*IDN?": "A2D Electronics,4CH Isolated ADC,0001,V5.2.0",
+          "INSTR:RS485?": "1",
+          "CAL? 0": "0.00053,2.83073,-0.00093,2.82885,0.00052,2.81886,0.00002,2.81292",
+          "INSTR:GAIN? 0": "1,1,1,1",
+          "INSTR:DR? 0": "15,15,15,15",
+          "INSTR:MODE? 0": "1,1,1,1",
+          "MEAS:VOLT? 0": "-0.0013,0.0028,-0.0015,0.0001",
+          "MEAS:VOLT:ADC? 0": "0.0001,0.0001,0.0000,0.0001",
+          "SYST:ERR?": "0,\"No error\""
+        }
+      }
+    }
+  },
+  "limits": [
+    "Two physical boards; not a 32-board electrical qualification.",
+    "Unconnected inputs; readings verify data flow, not absolute voltage accuracy.",
+    "Raw RS485 group and rejected-frame cases use native fakes; no physical raw RS485 host adapter.",
+    "Interrupted migration writes simulated on PC; no physical power cuts performed."
+  ]
+}

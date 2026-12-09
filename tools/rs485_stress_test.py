@@ -35,8 +35,8 @@ class Stress(Test):
             self.trace.flush()
 
     def prepare(self, master, peer):
-        self.command(peer, "INSTR:RS485:SET 1")
-        self.command(master, "INSTR:RS485:SET 0")
+        self.command(peer, "INSTR:RS485:SET 2")
+        self.command(master, "INSTR:RS485:SET 1")
         self.canaries = {}
         for number, gains, rate in ((master, [1, 2, 4, 8], 60), (peer, [8, 4, 2, 1], 240)):
             for local, gain in enumerate(gains, 1):
@@ -45,9 +45,10 @@ class Stress(Test):
             self.command(number, "INSTR:MODE 1,0")
             self.canaries[number] = {"GAIN": list(map(str, gains)), "DR": [str(rate)] * 4, "MODE": ["1"] * 4}
         self.check_canaries(master, peer)
+        time.sleep(.12)  # Nonblocking ADC reads need a completed sample after configuration.
 
     def check_canaries(self, master, peer):
-        for number, address in ((master, "0"), (peer, "1")):
+        for number, address in ((master, "1"), (peer, "2")):
             for name, values in self.canaries[number].items():
                 if self.query(number, f"INSTR:{name}? 0") != ",".join(values):
                     raise RuntimeError(f"Unit{number}: ADC canary changed; possible reset/wrong action")
@@ -69,10 +70,10 @@ class Stress(Test):
                 return self.canaries[peer][name][local - 1]
         return None
 
-    def checked_remote(self, master, peer, header, local, *, long=False, address=1):
-        command = f"{header} {address * 4 + local}"
+    def checked_remote(self, master, peer, header, local, *, long=False, address=2):
+        command = f"{header} {(address - 1) * 4 + local}"
         if long:
-            limit = 185 if address < 10 else 184
+            limit = (196 if address < 10 else 195) + len(str((address - 1) * 4 + local)) - 1
             command += (" \t" * 100)[:limit - len(command)]
         result = self.forwarded(master, command)
         expected = self.expected(peer, header, local)
@@ -123,7 +124,7 @@ class Stress(Test):
         time.sleep(0.1)
         c.reset_input_buffer()
         c.dtr = True
-        if self.query(peer, "INSTR:RS485?") != "1":
+        if self.query(peer, "INSTR:RS485?") != "2":
             raise RuntimeError("Stale USB output survived session recovery")
         self.check_canaries(master, peer)
         self.counts["peer_USB_backpressure_rounds"] += 1
@@ -137,6 +138,7 @@ class Stress(Test):
             raise RuntimeError("Timeout generated unsolicited data")
         if parse_error(self.receive(master))[0] != 1101:
             raise RuntimeError("Wrong missing-peer diagnostic")
+        time.sleep(.12)  # Quiet recovery after the400ms timeout.
         self.checked_remote(master, peer, "INSTR:GAIN?", 1)
         self.counts["missing_peer_recoveries"] += 1
 
@@ -146,7 +148,7 @@ class Stress(Test):
         c.dtr = False
         c.reset_output_buffer()
         c.reset_input_buffer()
-        time.sleep(0.3)  # Allow the already-transmitted RS485 transaction to finish.
+        time.sleep(0.55)  # Old 400ms window plus100ms quiet before another bus command.
         c.reset_input_buffer()
         c.dtr = True
         self.checked_remote(master, peer, "INSTR:GAIN?", 2)
@@ -197,11 +199,11 @@ class Stress(Test):
                 self.pressure(master, peer)
                 pressure = now + 180
             if now >= boundary:
-                self.command(peer, "INSTR:RS485:SET 31")
+                self.command(peer, "INSTR:RS485:SET 32")
                 for i in range(1, 5):
-                    self.checked_remote(master, peer, "INSTR:GAIN?", i, long=True, address=31)
-                self.command(peer, "INSTR:RS485:SET 1")
-                self.counts["address31_rounds"] += 1
+                    self.checked_remote(master, peer, "INSTR:GAIN?", i, long=True, address=32)
+                self.command(peer, "INSTR:RS485:SET 2")
+                self.counts["address32_rounds"] += 1
                 boundary = now + 120
             if now >= progress:
                 print(json.dumps({"master": master, "peer": peer, "elapsed_s": round(now - start, 1),
@@ -228,8 +230,8 @@ def run(args):
     try:
         test.open()
         report["before"] = {n: u["before"] for n, u in test.units.items()}
-        test.timed_direction("0003", "0001", args.seconds / 2)
-        test.timed_direction("0001", "0003", args.seconds / 2)
+        test.timed_direction("2650002", "2650001", args.seconds / 2)
+        test.timed_direction("2650001", "2650002", args.seconds / 2)
         report["passed"] = True
     except BaseException as error:
         report.update(error=str(error), traceback=traceback.format_exc())
@@ -261,7 +263,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--seconds", type=float, required=True)
     p.add_argument("--baud", type=int, default=230400)
-    p.add_argument("--version", default="V5.0.1")
+    p.add_argument("--version", default="V5.7.0")
     p.add_argument("--output", type=Path, required=True)
     args = p.parse_args()
     if args.seconds < 30:

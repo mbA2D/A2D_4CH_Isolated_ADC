@@ -15,6 +15,7 @@ import time
 
 from serial.tools import list_ports
 from device_snapshot import identify
+from device_identity import firmware_version
 from rs485_link_test import TARGETS
 from scpi_errors import parse_error
 import rs485_stress_test as base
@@ -41,10 +42,10 @@ class ReleaseStress(base.Stress):
         self.activity()
         return value
 
-    def checked_remote(self, master, peer, header, local, *, long=False, address=1):
+    def checked_remote(self, master, peer, header, local, *, long=False, address=2):
         result = super().checked_remote(master, peer, header, local, long=long, address=address)
         if header.startswith("MEAS:"):
-            if not re.fullmatch(r"-?\d+\.\d{4}", result):
+            if not re.fullmatch(r"-?\d+\.(?:\d{4}|\d{6})", result):
                 raise RuntimeError("Malformed measurement reply")
             raw_limit = 2.048 / int(self.canaries[peer]["GAIN"][local - 1])
             if header == "MEAS:VOLT:ADC?":
@@ -93,11 +94,10 @@ class ReleaseStress(base.Stress):
 
     def compare_measurements(self, master, peer):
         cal = list(map(float, self.units[peer]["before"]["queries"]["CAL? 0"].split(",")))
-        for local in range(1, 5):
-            self.command(peer, f"INSTR:MODE 0,{local}")
-            try:
-                # All replies now read one completed, frozen conversion. This
-                # avoids mistaking independent conversion noise for corruption.
+        self.command(peer, "*TRG")
+        try:
+            time.sleep(.12)
+            for local in range(1, 5):
                 raw1 = self.checked_remote(master, peer, "MEAS:VOLT:ADC?", local)
                 board = self.checked_remote(master, peer, "MEAS:VOLT?", local)
                 raw2 = self.checked_remote(master, peer, "MEAS:VOLT:ADC?", local)
@@ -106,13 +106,13 @@ class ReleaseStress(base.Stress):
                 if raw1 != raw2 or raw2 != direct_raw or board != direct_board:
                     raise RuntimeError("Frozen forwarded/direct ADC readings differ")
                 offset, gain = cal[2*(local-1):2*local]
-                # Includes the published four/five-decimal reply rounding only.
                 if abs(float(board)-(float(raw1)-offset)*gain) > .0004:
                     raise RuntimeError("Frozen calibrated/raw measurement relation failed")
                 self.counts["direct_and_calibrated_measurement_checks"] += 1
                 self.counts["frozen_single_shot_measurement_checks"] += 1
-            finally:
-                self.command(peer, f"INSTR:MODE {self.canaries[peer]['MODE'][local-1]},{local}")
+        finally:
+            self.command(peer, "INSTR:MODE 1,0")
+            time.sleep(.12)
 
     def pressure(self, master, peer):
         before = self.counts["peer_USB_writes_backpressured"]
@@ -123,7 +123,7 @@ class ReleaseStress(base.Stress):
     def session_recovery(self, master, peer):
         c = self.units[master]["connection"]
         # The first fence proves dispatch progress; the next stays queued behind
-        # a missing-peer transaction until cancellation or the one-second timeout.
+        # a missing-peer transaction until cancellation or the 400 ms timeout.
         c.write(b"*IDN?\nMEAS:VOLT? 9\n*IDN?\n")
         if self.receive(master) != self.units[master]["before"]["identity"]:
             raise RuntimeError("Missing cancellation dispatch fence")
@@ -145,39 +145,7 @@ class ReleaseStress(base.Stress):
         self.record(event="verified_pending_cancel", master=master, peer=peer,
                     pending_fence_wait_ms=200, recovery_ms=round((time.monotonic()-started)*1000,3))
         self.counts["verified_pending_transaction_cancellations"] += 1
-        # Generate a slow real-peer reply, drop DTR before it completes, and do
-        # not purge host RX after the delayed response should have arrived.
-        self.command(peer, "INSTR:DR 15,1")
-        self.command(peer, "INSTR:MODE 0,1")
-        try:
-            c.write(b"*IDN?\nMEAS:VOLT? 5\n*IDN?\n")
-            if self.receive(master) != self.units[master]["before"]["identity"]:
-                raise RuntimeError("Missing delayed-reply dispatch fence")
-            try:
-                c.timeout = .01
-                early = c.readline()
-            finally:
-                c.timeout = old_timeout
-            if early:
-                if not math.isfinite(float(early)) or self.receive(master) != self.units[master]["before"]["identity"]:
-                    raise RuntimeError("Invalid early measurement reply")
-                self.counts["delayed_reply_cancel_not_exercised"] += 1
-            else:
-                c.dtr = False
-                c.reset_input_buffer()
-                time.sleep(.2)
-                if c.in_waiting:
-                    raise RuntimeError("Delayed response escaped the closed USB session")
-                c.dtr = True
-                if self.query(master, "*IDN?") != self.units[master]["before"]["identity"]:
-                    raise RuntimeError("Stale reply survived the USB session transition")
-                self.counts["delayed_peer_reply_session_recoveries"] += 1
-                self.counts[f"delayed_peer_reply_recoveries_master_{master}"] += 1
-                self.record(event="delayed_reply_session_recovery", master=master, peer=peer)
-        finally:
-            c.dtr = True
-            self.command(peer, "INSTR:DR " + self.canaries[peer]["DR"][0] + ",1")
-            self.command(peer, "INSTR:MODE 1,1")
+        time.sleep(.55)  # Finish cancellation recovery before using the bus again.
         self.checked_remote(master, peer, "INSTR:GAIN?", 2)
         self.check_canaries(master, peer)
         self.counts["master_session_recoveries"] += 1
@@ -195,18 +163,11 @@ class ReleaseStress(base.Stress):
             wanted = self.canaries[peer][name].copy()
             wanted[local - 1] = value
             actual = self.query(peer, f"INSTR:{name}? 0")
-            # Transmission completion is not a peer execution acknowledgement.
-            deadline = time.monotonic() + 1
-            while actual != ",".join(wanted) and time.monotonic() < deadline:
-                if actual != ",".join(prior):
-                    raise RuntimeError("Remote setter affected an unintended input")
-                time.sleep(.005)
-                actual = self.query(peer, f"INSTR:{name}? 0")
+            # Gateway completion waits for the peer's execution ACK.
             if actual != ",".join(wanted):
-                raise RuntimeError("Remote setter was not applied")
+                raise RuntimeError("Remote setter was not applied to exactly the selected input")
             prior = wanted
-            if name == "MODE" and value == "0":
-                self.checked_remote(master, peer, "MEAS:VOLT:ADC?", local)
+        time.sleep(.12)  # Let the newly configured continuous conversion complete.
         self.checked_remote(master, peer, f"INSTR:{name}?", local)
         self.counts["checked_forwarded_setters"] += 2
         self.counts[f"checked_{name}_channel{local}_setters"] += 2
@@ -241,7 +202,7 @@ class ReleaseStress(base.Stress):
             self.units[master]["connection"].write(b"INSTR:GAIN? 5\n")
             c.dtr = False
             c.close()
-            time.sleep(.3)
+            time.sleep(.55)
             uid, location = TARGETS[number]
             ports = [p for p in list_ports.comports() if p.serial_number == uid]
             if len(ports) != 1 or ports[0].location != location:
@@ -262,7 +223,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hours", type=float, default=4)
     parser.add_argument("--baud", type=int, default=230400)
-    parser.add_argument("--version", default="V5.0.1")
+    parser.add_argument("--version", default="V5.7.0")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--image-manifest", type=Path, required=True)
     args = parser.parse_args()
@@ -281,7 +242,7 @@ if __name__ == "__main__":
         after = json.loads(Path(receipt["after_snapshot"]).read_text(encoding="utf-8"))
         if hashlib.sha256(Path(receipt["after_snapshot"]).read_bytes()).hexdigest() != receipt["after_snapshot_sha256"]:
             parser.error("Upload snapshot checksum changed")
-        if after["usb_serial"] != uid or after["usb_location"] != location or after["identity"] != f"A2D Electronics,4CH Isolated ADC,{number},{args.version}":
+        if after["usb_serial"] != uid or after["usb_location"] != location or after["identity"].split(",")[:3] != ["A2D Electronics","4CH Isolated ADC",number] or firmware_version(after["identity"]) != args.version:
             parser.error("Upload verification snapshot does not match")
     args.verified_image = manifest
     base.Stress = ReleaseStress

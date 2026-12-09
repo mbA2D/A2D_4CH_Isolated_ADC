@@ -8,5 +8,5 @@
 #define A2D_4CH_ISO_ADC_NUM_CHANNELS 4
 #define MANUFACTURER "A2D Electronics"
 #define MODEL "4CH Isolated ADC"
-#define VERSION "V5.0.1"
+#define VERSION "V5.7.0"
 #endif

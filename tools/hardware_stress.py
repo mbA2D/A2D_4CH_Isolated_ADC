@@ -17,13 +17,14 @@ import traceback
 
 import serial
 from device_snapshot import identify
+from device_identity import firmware_version
 from scpi_errors import expect_error, parse_error
 
 
 class Rig:
     def __init__(self, args, report):
         self.c, descriptor, self.identity = identify(args.port, "0003", "4977386D3659")
-        if descriptor.location != "1-10.4.1.1.1.4" or self.identity.split(",")[-1] != args.version:
+        if descriptor.location != "1-10.4.1.1.1.4" or firmware_version(self.identity) != args.version:
             self.c.close()
             raise RuntimeError("Wrong development image or hub path")
         report.update(identity=self.identity, usb_serial=descriptor.serial_number,

@@ -16,6 +16,11 @@ typedef struct {
     int (*write_space)(void *context);
     bool (*connected)(void *context);
     void (*drain)(void *context); /* UART TC wait; never a blocking USB flush. */
+    /* RS485 only: conservative arrival time of the last read batch; arm a
+       hardware-enforced reply window; transmit within that armed window. */
+    uint32_t (*received_at)(void *context);
+    bool (*begin_reply)(void *context, uint32_t received_at);
+    size_t (*reply)(void *context, const uint8_t *data, size_t size);
 } A2D_Port;
 typedef struct {
     void *context;
@@ -25,7 +30,7 @@ typedef struct {
 A2D_I2c *a2d_default_i2c_bus(void);
 void a2d_writer_text(A2D_Writer *writer, const char *text);
 void a2d_writer_uint(A2D_Writer *writer, uint32_t value);
-/* Half away from zero,0..5 digits. Invalid/nonfinite/out-of-range inputs emit nothing. */
+/* Half away from zero,0..6 digits. Invalid/nonfinite/out-of-range inputs emit nothing. */
 void a2d_writer_float(A2D_Writer *writer, float value, unsigned digits);
 void a2d_writer_newline(A2D_Writer *writer);
 

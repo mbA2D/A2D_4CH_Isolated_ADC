@@ -63,7 +63,7 @@ def run(args):
 
     def upload_pair(version, binary, label):
         # Never flash both simultaneously: the Maple writer must see one DFU unit.
-        for number in ("0003", "0001"):
+        for number in ("2650002", "2650001"):
             update(number, version, binary, label)
 
     def negative_probe(variant, folder):
@@ -73,11 +73,11 @@ def run(args):
                   "limitation_reproduced": False, "restored": False}
         try:
             test.open()
-            test.command("0003", "INSTR:RS485:SET 1")
-            test.command("0001", "INSTR:RS485:SET 0")
+            test.command("2650002", "INSTR:RS485:SET 2")
+            test.command("2650001", "INSTR:RS485:SET 1")
             command = "INSTR:GAIN? 5".ljust(185)
             try:
-                test.forwarded("0001", command)
+                test.forwarded("2650001", command)
             except RuntimeError as error:
                 result["observed"] = str(error)
                 if '1102,"RS485 write failed"' not in str(error):

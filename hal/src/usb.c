@@ -83,6 +83,9 @@ void A2D_usb_init(void) {
     uint8_t *descriptor=USBD_CDC.GetFSConfigDescriptor(&descriptor_size);
     if(descriptor_size<9)Error_Handler();
     descriptor[7]=0x80;
+    // Measured board draw exceeds 100 mA. Request the USB 2.0 high-power
+    // configured budget; bMaxPower is expressed in units of 2 mA.
+    descriptor[8]=250; /* 500 mA; this does not control actual consumption. */
     // The board's fixed pull-up needs a physical disconnect on startup too.
     GPIO_InitTypeDef pin={0};pin.Pin=GPIO_PIN_12;pin.Mode=GPIO_MODE_OUTPUT_OD;pin.Speed=GPIO_SPEED_FREQ_LOW;
     HAL_GPIO_WritePin(GPIOA,GPIO_PIN_12,GPIO_PIN_RESET);HAL_GPIO_Init(GPIOA,&pin);HAL_Delay(100);

@@ -1,6 +1,6 @@
-"""Test the linked development units0001/0003; restore live addresses/settings.
+"""Test the linked development units2650001/2650002; restore live addresses/settings.
 
-Both units must run V5.0.1 and be on their identified hub ports. No calibration
+Both units must run V5.7.0 and be on their identified hub ports. No calibration
 or address save commands are sent. Only one board acts as RS485 master at a time.
 """
 import argparse
@@ -16,10 +16,11 @@ import traceback
 from serial.tools import list_ports
 from device_snapshot import identify, read_snapshot
 from scpi_errors import parse_error
+from device_identity import firmware_version
 
 TARGETS = {
-    "0003": ("4977386D3659", "1-10.4.1.1.1.4"),
-    "0001": ("4976386E3659", "1-10.4.1.1.1.1"),
+    "2650002": ("4977386D3659", "1-10.4.1.1.1.4"),
+    "2650001": ("4976386E3659", "1-10.4.1.1.1.1"),
 }
 HEADERS = ("MEAS:VOLT?", "MEAS:VOLT:ADC?", "CAL?", "INSTR:GAIN?", "INSTR:DR?", "INSTR:MODE?")
 
@@ -48,7 +49,7 @@ def configuration_fields(reply):
 
 
 class Test:
-    def __init__(self, output, version="V5.0.1"):
+    def __init__(self, output, version="V5.7.0"):
         self.units = {}
         self.version = version
         self.counts = Counter()
@@ -106,7 +107,7 @@ class Test:
                 raise RuntimeError(f"Unit{number}: wrong USB identity/hub path")
             c, descriptor, identity = identify(matches[0].device, number, uid)
             self.units[number] = {"connection": c, "before": None}
-            if identity.rsplit(",", 1)[1] != self.version:
+            if firmware_version(identity) != self.version:
                 raise RuntimeError(f"Both units must run {self.version}")
             before = read_snapshot(c, descriptor, identity)
             self.units[number]["before"] = before
@@ -124,7 +125,9 @@ class Test:
         return result
 
     def compare(self, master, peer, address, header, local):
-        remote = self.forwarded(master, f"{header} {address * 4 + local}")
+        if header.startswith("MEAS:"):
+            time.sleep(.12)  # Functional fixture may have just changed ADC configuration.
+        remote = self.forwarded(master, f"{header} {(address - 1) * 4 + local}")
         direct = self.query(peer, f"{header} {local}")
         if header.startswith("MEAS:"):
             values = [float(remote), float(direct)]
@@ -136,12 +139,12 @@ class Test:
         return remote
 
     def direction(self, master, peer, cycles):
-        self.command(peer, "INSTR:RS485:SET 1")
-        self.command(master, "INSTR:RS485:SET 0")
-        phase = {"master": master, "peer": peer, "address": 1, "readings": {}}
+        self.command(peer, "INSTR:RS485:SET 2")
+        self.command(master, "INSTR:RS485:SET 1")
+        phase = {"master": master, "peer": peer, "address": 2, "readings": {}}
         for local in range(1, 5):
             for header in HEADERS:
-                answer = self.compare(master, peer, 1, header, local)
+                answer = self.compare(master, peer, 2, header, local)
                 if header == "MEAS:VOLT?":
                     phase["readings"][str(local)] = float(answer)
         print(f"PASS {master}->{peer}: all four channels and six query types", flush=True)
@@ -150,7 +153,7 @@ class Test:
             for local in range(1, 5):
                 for value in values:
                     self.command(master, f"INSTR:{name} {value},{local + 4}")
-                    if self.compare(master, peer, 1, f"INSTR:{name}?", local) != str(value):
+                    if self.compare(master, peer, 2, f"INSTR:{name}?", local) != str(value):
                         raise RuntimeError("Forwarded setter did not reach the intended ADC")
                     self.no_errors(peer)
                     self.counts["forwarded_setter_checks"] += 1
@@ -178,7 +181,7 @@ class Test:
         for index in range(cycles):
             local = index % 4 + 1
             header = HEADERS[(index // 4) % len(HEADERS)]
-            self.compare(master, peer, 1, header, local)
+            self.compare(master, peer, 2, header, local)
             if index % 100 == 0:
                 self.no_errors(master)
                 self.no_errors(peer)
@@ -196,15 +199,15 @@ class Test:
             self.counts["simultaneous_USB_RS485_rounds"] += 1
             self.counts["forwarded_queries"] += 1
 
-        # A real peer at the highest address exercises two-digit envelopes/channels125..128.
-        self.command(peer, "INSTR:RS485:SET 31")
+        # A real peer at the highest address exercises two-digit envelopes and USB channels125..128 translated to local1..4.
+        self.command(peer, "INSTR:RS485:SET 32")
         for local in range(1, 5):
             for header in HEADERS:
-                self.compare(master, peer, 31, header, local)
-        self.command(peer, "INSTR:RS485:SET 1")
+                self.compare(master, peer, 32, header, local)
+        self.command(peer, "INSTR:RS485:SET 2")
         self.counts["highest_address_channel_checks"] += 24
 
-        # Address2 is absent. Only the queried error may follow the identity fence.
+        # Address3 is absent. Only the queried error may follow the identity fence.
         started = time.monotonic()
         self.units[master]["connection"].write(b"MEAS:VOLT? 9\n*IDN?\nSYST:ERR?\n")
         if self.receive(master) != self.units[master]["before"]["identity"]:
@@ -212,11 +215,12 @@ class Test:
         if parse_error(self.receive(master))[0] != 1101:
             raise RuntimeError("Missing-peer failure did not queue1101")
         phase["missing_peer_seconds"] = round(time.monotonic() - started, 3)
-        self.compare(master, peer, 1, "INSTR:GAIN?", 1)
+        time.sleep(.12)  # Gateway recovery needs100ms quiet after timeout.
+        self.compare(master, peer, 2, "INSTR:GAIN?", 1)
         self.no_errors(master)
         self.no_errors(peer)
         self.phases.append(phase)
-        print(f"PASS {master}->{peer}: USB concurrency, address31, timeout/recovery", flush=True)
+        print(f"PASS {master}->{peer}: USB concurrency, address32, timeout/recovery", flush=True)
         # Restore each live setting before swapping roles.
         self.restore_settings()
 
@@ -260,8 +264,8 @@ def run(args):
         test.open()
         report["before"] = {number: unit["before"] for number, unit in test.units.items()}
         (args.output / "before.json").write_text(json.dumps(report["before"], indent=2) + "\n", encoding="utf-8")
-        test.direction("0003", "0001", args.cycles)
-        test.direction("0001", "0003", args.cycles)
+        test.direction("2650002", "2650001", args.cycles)
+        test.direction("2650001", "2650002", args.cycles)
         report["passed"] = True
     except BaseException as error:
         report.update(error=str(error), traceback=traceback.format_exc())
@@ -271,6 +275,7 @@ def run(args):
             test.restore_settings()
             report["restored"] = True
             report["after"] = {}
+            time.sleep(.12)  # Restoring ADC settings invalidates the latest sample.
             for number, unit in test.units.items():
                 report["after"][number] = {
                     command: test.query(number, command) for command in
@@ -294,7 +299,7 @@ def run(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cycles", type=int, default=500)
-    parser.add_argument("--version", default="V5.0.1")
+    parser.add_argument("--version", default="V5.7.0")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.cycles < 24:

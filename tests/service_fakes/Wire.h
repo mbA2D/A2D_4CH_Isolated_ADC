@@ -12,6 +12,8 @@ struct FakeI2c {
     unsigned int transmissions=0,resets=0,triggers=0,requests=0;
     bool failWrites=false,holdNotReady=false,wrongConfig=false;
     uint8_t responseCount=3;
+    uint32_t ready_at[4] = {}, read_delay_ms=0;
+    unsigned reads_by_channel[4] = {};
     FakeI2c() : bus{this,transmit,receive} {}
     static bool transmit(void *context,uint8_t address,uint8_t command) {
         FakeI2c &self=*static_cast<FakeI2c *>(context);
@@ -27,8 +29,11 @@ struct FakeI2c {
         ++self.requests;
         if(address<0x68 || address>0x6b || size!=3 || self.responseCount!=size)return false;
         const uint8_t channel=address-0x68;const uint16_t code=static_cast<uint16_t>(self.codes[channel]);
+        ++self.reads_by_channel[channel];
+        if(self.read_delay_ms)A2D_delay(self.read_delay_ms);
+        const bool timed_wait=self.ready_at[channel]&&static_cast<int32_t>(A2D_millis()-self.ready_at[channel])<0;
         data[0]=static_cast<uint8_t>(code>>8);data[1]=static_cast<uint8_t>(code);
-        data[2]=self.config[channel]|(self.holdNotReady?0x80:0);if(self.wrongConfig)data[2]^=1;
+        data[2]=self.config[channel]|(self.holdNotReady||timed_wait?0x80:0);if(self.wrongConfig)data[2]^=1;
         return true;
     }
 };

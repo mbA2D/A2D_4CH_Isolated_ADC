@@ -1,0 +1,24 @@
+{
+  "format": "YYWWNNN",
+  "iso_week_year": 2026,
+  "iso_week": 50,
+  "approved_local_date": "2026-12-08",
+  "allocations": [
+    {
+      "previous_serial": "0001",
+      "serial": "2650001",
+      "usb_chip_id": "4976386E3659",
+      "hardware_revision": "1.0",
+      "status": "migrated_and_locked",
+      "normal_firmware": "V5.7.0"
+    },
+    {
+      "previous_serial": "0003",
+      "serial": "2650002",
+      "usb_chip_id": "4977386D3659",
+      "hardware_revision": "1.0",
+      "status": "migrated_and_locked",
+      "normal_firmware": "V5.7.0"
+    }
+  ]
+}

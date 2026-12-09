@@ -20,7 +20,7 @@ int main(void){
  uint32_t outer=A2D_usb_irq_lock(),inner=A2D_usb_irq_lock();
  CHECK(outer==1&&inner==0&&usb_irq_enabled==0);A2D_usb_irq_unlock(inner);CHECK(usb_irq_enabled==0);
  A2D_usb_irq_unlock(outer);CHECK(usb_irq_enabled==1);
- A2D_usb_init();CHECK(configuration[7]==0x80&&configuration[8]==50);
+ A2D_usb_init();CHECK(configuration[7]==0x80&&configuration[8]==250);
  hUsbDevice.dev_state=USBD_STATE_CONFIGURED;registered_interface->Init();
  CHECK(!A2D_usb_session_open()&&A2D_usb_session_generation()==1);
  packet(8,1);CHECK(A2D_usb_available()==0);dtr(1);CHECK(A2D_usb_session_open()&&aborts==2);

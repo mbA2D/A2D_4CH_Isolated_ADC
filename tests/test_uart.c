@@ -7,6 +7,7 @@ DMA_Channel_TypeDef fake_channel;
 DMA_TypeDef fake_dma;
 DWT_Type fake_dwt;
 CoreDebug_Type fake_debug;
+TIM_TypeDef fake_timer;
 UART_HandleTypeDef huart3={&fake_usart,{57600}};
 uint32_t SystemCoreClock=72000000;
 static uint32_t irq_mask,timeout_used;
@@ -16,15 +17,30 @@ static int tx_result,pin_state;
 static bool sr_read,wrap_after_cndtr,tc_after_dma_snapshot;
 static uint32_t de_asserted_at,de_released_at,tx_completed_at;
 static bool tx_in_progress;
+static uint32_t timer_cycles,timer_remainder,tx_stall_ms;
 static void feed(unsigned count,uint8_t value,bool interrupts);
+#include "../hal/src/clock.c"
 #include "../hal/src/uart.c"
-#define CHECK(c) do{if(!(c)){fprintf(stderr,"FAIL line%d: %s\n",__LINE__,#c);exit(1);}}while(0)
+static void advance_timer(void) {
+    if(fake_timer.EGR){fake_timer.EGR=0;fake_timer.CNT=0;timer_cycles=fake_dwt.CYCCNT;timer_remainder=0;}
+    const uint32_t delta=fake_dwt.CYCCNT-timer_cycles;timer_cycles=fake_dwt.CYCCNT;
+    if(fake_timer.CR1&TIM_CR1_CEN){
+        const uint64_t elapsed=(uint64_t)delta+timer_remainder;
+        const uint32_t ticks=(uint32_t)(elapsed/(fake_timer.PSC+1));timer_remainder=(uint32_t)(elapsed%(fake_timer.PSC+1));
+        if(fake_timer.CNT+ticks>fake_timer.ARR){fake_timer.CNT=0;fake_timer.SR|=TIM_SR_UIF;fake_timer.CR1&=~TIM_CR1_CEN;}
+        else fake_timer.CNT+=ticks;
+    }
+    const int state=(fake_timer.CCER&TIM_CCER_CC4E)&&fake_timer.CNT>=fake_timer.CCR4?GPIO_PIN_SET:GPIO_PIN_RESET;
+    if(state!=pin_state){if(state==GPIO_PIN_SET)de_asserted_at=fake_dwt.CYCCNT;else de_released_at=fake_dwt.CYCCNT;pin_state=state;}
+}
+#define CHECK(c) do{advance_timer();if(!(c)){fprintf(stderr,"FAIL line%d: %s\n",__LINE__,#c);exit(1);}}while(0)
 static void apply_flags(void) {
     if(fake_dma.IFCR&DMA_IFCR_CGIF3)fake_dma.ISR=0;
     else fake_dma.ISR&=~fake_dma.IFCR;
     fake_dma.IFCR=0;
 }
 uint32_t fake_read(volatile uint32_t *reg) {
+    fake_dwt.CYCCNT+=72;advance_timer();
     apply_flags();
     if(reg==&fake_channel.CNDTR) {
         if(inject_after&&++read_remaining==inject_after) { inject_after=0;feed(600,'X',false); }
@@ -35,7 +51,6 @@ uint32_t fake_read(volatile uint32_t *reg) {
     if(reg==&fake_dma.ISR&&tc_after_dma_snapshot) {
         uint32_t sampled=*reg;tc_after_dma_snapshot=false;feed(256,'L',false);return sampled;
     }
-    if(reg==&fake_dwt.CYCCNT)fake_dwt.CYCCNT+=72;
     if(reg==&fake_usart.SR)sr_read=true;
     if(reg==&fake_usart.DR) {
         ++data_reads;fake_usart.SR&=~USART_SR_RXNE;
@@ -53,9 +68,11 @@ int HAL_UART_Transmit(UART_HandleTypeDef *u,uint8_t *p,uint16_t n,uint32_t timeo
     CHECK(u==&huart3&&p&&n<=200&&pin_state==GPIO_PIN_SET);
     timeout_used=timeout;tx_in_progress=true;
     fake_dwt.CYCCNT+=(uint32_t)(((uint64_t)n*10U*SystemCoreClock+u->Init.BaudRate-1U)/u->Init.BaudRate);
-    CHECK(pin_state==GPIO_PIN_SET);tx_completed_at=fake_dwt.CYCCNT;tx_in_progress=false;
+    fake_dwt.CYCCNT+=tx_stall_ms*(SystemCoreClock/1000U);advance_timer();
+    CHECK(pin_state==(tx_stall_ms?GPIO_PIN_RESET:GPIO_PIN_SET));tx_completed_at=fake_dwt.CYCCNT;tx_in_progress=false;
     return tx_result;
 }
+void HAL_GPIO_Init(int port,GPIO_InitTypeDef *pin){CHECK(port==GPIOB&&pin->Pin==GPIO_PIN_1&&pin->Mode==GPIO_MODE_AF_PP);}
 void HAL_GPIO_WritePin(int port,int pin,int state){
     CHECK(port==GPIOB&&pin==GPIO_PIN_1);
     if(state==GPIO_PIN_SET)de_asserted_at=fake_dwt.CYCCNT;
@@ -65,6 +82,7 @@ void HAL_GPIO_WritePin(int port,int pin,int state){
 static void reset(void) {
     memset(&fake_dma,0,sizeof(fake_dma));memset(&fake_channel,0,sizeof(fake_channel));
     memset(&fake_usart,0,sizeof(fake_usart));irq_mask=inject_after=read_remaining=uart_pending=0;huart3.Init.BaudRate=57600;
+    memset(&fake_timer,0,sizeof(fake_timer));timer_cycles=fake_dwt.CYCCNT;timer_remainder=tx_stall_ms=0;pin_state=GPIO_PIN_RESET;
     sr_read=wrap_after_cndtr=tc_after_dma_snapshot=tx_in_progress=false;
     A2D_uart_start();apply_flags();
 }
@@ -168,10 +186,37 @@ int main(void) {
         uint32_t needed=(2000000U+rates[i]-1U)/rates[i]+20U;
         CHECK(timeout_used==(needed>100U?needed:100U));
         A2D_set_rs485_receive(true);CHECK(pin_state==GPIO_PIN_RESET);
-        CHECK(de_released_at==tx_completed_at);
+        CHECK(de_released_at>=tx_completed_at&&de_released_at-tx_completed_at<=720);
     }
     tx_result=1;A2D_set_rs485_receive(false);CHECK(A2D_uart_write(out,200)==0);A2D_set_rs485_receive(true);
     CHECK(A2D_uart_write(out,201)==0&&A2D_uart_write(out,0)==0);
     puts("PASS baud-aware TX bounds, HAL failure and driver turnaround guard");
+    reset();const uint32_t base=A2D_millis();
+    fake_dwt.CYCCNT+=150U*(SystemCoreClock/1000U);
+    CHECK(A2D_millis()-base>=150); /* No SysTick interrupt has run. */
+    fake_dwt.CYCCNT=0xfffffff0U;A2D_clock_start();fake_dwt.CYCCNT+=72000;
+    CHECK(A2D_millis()>=1&&A2D_millis()<3);
+    puts("PASS wall clock includes CPU stalls and CYCCNT wrap");
+    reset();(void)A2D_uart_available();fake_dwt.CYCCNT+=50U*72000U;text("1 *IDN?\n");
+    fake_dwt.CYCCNT+=100U*72000U;CHECK(A2D_uart_read(out,sizeof(out))==8);
+    CHECK(A2D_uart_received_at()<=50&&A2D_millis()-A2D_uart_received_at()>=100);
+    puts("PASS receive timestamps conservatively include queueing");
+    reset();CHECK(A2D_uart_begin_reply(A2D_millis()));
+    fake_dwt.CYCCNT+=100U*72000U;advance_timer();A2D_set_rs485_receive(true);
+    CHECK(reply_window&&TIM3->CNT>=1000); /* *RST cannot restart the budget. */
+    fake_dwt.CYCCNT+=201U*72000U;advance_timer();
+    CHECK((TIM3->SR&TIM_SR_UIF)&&pin_state==GPIO_PIN_RESET);
+    CHECK(A2D_uart_reply(out,10)==0);
+    puts("PASS reply timer expires during execution and survives receive-mode reset");
+    reset();CHECK(A2D_uart_begin_reply(A2D_millis()));
+    irq_mask=1;tx_result=HAL_OK;tx_stall_ms=500;
+    CHECK(A2D_uart_reply(out,30)==0&&pin_state==GPIO_PIN_RESET&&irq_mask==1);
+    CHECK(A2D_millis()>=500);irq_mask=0;
+    puts("PASS hardware DE cutoff during a masked-interrupt TX stall");
+    reset();CHECK(A2D_uart_begin_reply(A2D_millis()));
+    fake_dwt.CYCCNT+=295U*72000U;advance_timer();
+    CHECK(A2D_uart_reply(out,200)==0&&pin_state==GPIO_PIN_RESET);
+    CHECK(!A2D_uart_begin_reply(A2D_millis()-300));
+    puts("PASS complete-frame wire time reserved before deadline");
     return 0;
 }

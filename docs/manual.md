@@ -1,8 +1,8 @@
 # A2D 4CH Isolated ADC — User and Programming Manual
 
-**Firmware: V5.0.1 · Document updated: 2026-11-23**
+**Firmware: V5.7.0 · Document updated: 2026-12-09**
 
-This manual describes all 23 commands in the V5.0.1 firmware. Read `*IDN?` to
+This manual describes all 29 commands in the V5.7.0 firmware. Read `*IDN?` to
 check the version installed on your device before using these examples. This
 manual does not describe the older published V2.1.3 release.
 
@@ -15,6 +15,7 @@ contain obsolete query syntax and calibration argument order.
 - [Getting started](#getting-started)
 - [Command syntax and replies](#command-syntax-and-replies)
 - [Channels and RS485 addressing](#channels-and-rs485-addressing)
+- [Broadcast trigger and configuration](#broadcast-trigger-and-configuration)
 - [Complete command list](#complete-command-list)
 - [Identification, reset and trigger](#identification-reset-and-trigger)
 - [Measurements and ADC settings](#measurements-and-adc-settings)
@@ -31,8 +32,9 @@ Connect the device by USB and open its virtual COM port. Use 115200 baud,
 8 data bits, no parity, one stop bit and no hardware flow control. USB CDC
 stores the selected line settings without using them as a physical UART baud
 rate. The separate RS485 UART runs at **230400 baud, 8N1**. All boards on the
-bus must use the same baud rate. V5.0.0 used 57600 baud; update all bus peers
-when moving to this release.
+bus must use the same baud rate and addressing format. V5.3.0 uses local
+channels and ID-free completion replies on RS485; update every bus board together. V5.0.1 used global RS485
+channels at the same baud rate, while V5.0.0 also used the older 57600 baud rate.
 
 Assert **DTR** while communicating. Send ASCII commands terminated by LF
 (`\n`); CRLF (`\r\n`) is also accepted. Start with a two-second host read
@@ -51,10 +53,10 @@ SYST:ERR?
 Illustrative replies, in the same order:
 
 ```text
-A2D Electronics,4CH Isolated ADC,0123,V5.0.1
-0
+A2D Electronics,4CH Isolated ADC,2649001,FW:V5.7.0 HW:1.0
+1
 1,1,1,1
-1.2345,2.3456,3.4567,4.5678
+1.234500,2.345600,3.456700,4.567800
 0,"No error"
 ```
 
@@ -84,11 +86,12 @@ are not voltage references and should not be used to establish accuracy.
   and do not append unit suffixes. The real-number converter also accepts
   C-style hexadecimal floats; decimal notation is recommended for clients.
 - A successful query returns one CRLF-terminated line. Lists use commas without
-  spaces. Voltage replies have four decimal places; calibration coefficients
+  spaces. Voltage replies have six decimal places; calibration coefficients
   have five; configuration replies are decimal integers. Displayed digits do
   not imply measurement accuracy.
-- **Setters and other non-query commands produce no reply**, including no `OK`.
-  Failed commands and failed queries queue an error and also produce no reply.
+- **USB setters and other non-query commands produce no reply**, including no `OK`.
+  USB failures queue an error without a reply. Addressed RS485 commands instead
+  return the completion envelope described below.
   Read only after a query. On a query timeout, retrieve the cause with
   `SYST:ERR?`; do not substitute zero for a missing measurement.
 - Blank lines are ignored. A line may contain at most 199 bytes before LF,
@@ -102,15 +105,15 @@ reporting. Quoted descriptions in error **replies** are supported.
 
 ## Channels and RS485 addressing
 
-Each board has four physical inputs and an address `A` from 0 to 31. Its global
-channels are `4*A+1` through `4*A+4`:
+Each board has four physical inputs and an address `A` from 1 to 32. Its USB global
+channels are `4*(A-1)+1` through `4*A`:
 
 | Board address | Global channels |
 | --- | --- |
-| 0 | 1–4 |
-| 1 | 5–8 |
-| 2 | 9–12 |
-| 31 | 125–128 |
+| 1 | 1–4 |
+| 2 | 5–8 |
+| 3 | 9–12 |
+| 32 | 125–128 |
 
 The software address space supports 32 boards including the master, or 128 input
 channels. This is an addressing limit, not a qualification of every 32-board
@@ -122,63 +125,152 @@ Use one main bus cable with short connections to each board. Enable termination
 only at the two physical ends of that cable; disable it on intermediate boards.
 Use one master at a time. Idle peers do not add a protocol reply delay to a
 query for another board, but polling all inputs takes longer as boards are added.
-Each missing-peer query can add the approximately one-second reply timeout.
+Each missing-peer command can add the 400 ms controller timeout.
 
 Through USB, channels 1–4 always select that USB-connected board's physical
 inputs. Its own global channel numbers also select those inputs. Channel 0
 means the local group of four, not every board on the chain.
 
-Only an address 0 board forwards USB channel commands to other boards. For
-example, `MEAS:VOLT? 5` sent to that master queries address 1, physical input 1.
-A USB-connected board with a nonzero address does not forward commands for
-other boards. Commands without a channel parameter always act on the board
-receiving them; they do not propagate to the chain.
+Only an address 1 board forwards USB channel commands to other boards. For
+example, `MEAS:VOLT? 5` sent to that master queries address 2, physical input 1.
+The gateway translates the channel before transmission: `2 MEAS:VOLT? 1`.
+Likewise USB channel 9 becomes address 3/local 1, and channel 128 becomes address 32/local 4.
+Other arguments retain their original spelling and precision.
+A USB-connected board with an address other than 1 does not forward commands for
+other boards. Ordinary commands without a channel parameter act on the board receiving them.
+The explicit USB `BROAD:*` commands below propagate to the chain.
 
-Direct RS485 access uses global channels owned by the addressed board. Local
-USB channel aliases 1–4 do not apply to an address 1 peer; use 5–8 instead.
+Direct RS485 access always uses **local channels 1–4**, regardless of board
+address. The destination in the frame selects the board; the SCPI channel
+selects its physical input. Global channel numbers 5–128 are rejected on RS485.
+Channel 0 selects the four local inputs on that one addressed board, never a
+broadcast to the bus.
 
 | Command family | Channel 0 through USB | Channel 0 through addressed RS485 |
 | --- | --- | --- |
-| Voltage, raw-voltage and configuration queries | Four local values | No reply; no group read |
-| `CAL?` | Four offset/gain pairs | No reply; no group read |
+| Voltage, raw-voltage and configuration queries | Four local values | Four local values |
+| `CAL?` | Four offset/gain pairs | Four offset/gain pairs |
 | `INSTR:GAIN`, `INSTR:DR`, `INSTR:MODE` | Set all four local inputs | Set all four local inputs |
-| `CAL:RESET`, `CAL:SAVE` | Act on all four local inputs | Ignored |
+| `CAL:RESET`, `CAL:SAVE` | Act on all four local inputs | Act on all four local inputs |
 | `CAL:VOLT` | Rejected; select one input | Rejected; select one input |
 
 ### Direct RS485 frames
 
-RS485 requests and query replies carry an address and request ID:
+V5.3.0 removes request IDs. Use one external controller, either USB or RS485,
+and one outstanding bus command. Requests end with LF; replies end with CRLF.
 
-```text
-<address> <request_id> <command>
-<address> <request_id> <reply>
+    Request:  2 MEAS:VOLT? 1
+    Reply:    2 OK 1.234500
+
+    Request:  2 INSTR:GAIN 4,1
+    Reply:    2 OK
+
+    Request:  2 INSTR:GAIN 3,1
+    Reply:    2 ERR -224,"Illegal parameter value"
+
+The labels are illustrative. A unicast address is 1–32. Queries return OK plus data;
+setters return OK after execution. Failures return ERR plus the current error
+code/message and enter the instrument error queue. There is no early receipt ACK.
+An address-changing command acknowledges at its original destination address.
+
+The complete physical reply must finish within 300 ms of reception, including
+time already spent in receive buffers. The line retains the conservative receive
+timestamp of the batch containing its first byte; later fragments do not restart
+the budget. This check runs once LF completes the request; incomplete-line expiry
+is not implemented. A hardware timer gates transmit-enable,
+including during CPU/flash stalls and masked interrupts. Expired replies are
+suppressed. The controller timeout is 400 ms. Recovery retains the old 400 ms
+window, discards data until 100 ms continuous quiet, then clears unfinished
+frames with NUL followed by LF. Startup uses the same passive guard.
+Do not automatically repeat commands that change settings after a timeout.
+
+Malformed framing, oversized lines and foreign addresses are discarded.
+Address 0 selects the silent broadcasts described below; there is no CRC.
+The completion envelope applies only to unicast RS485; USB SCPI setters remain silent. The USB gateway consumes ACKs and
+forwards query data or queues the peer's error.
+
+See [the interface and deadline design](id-free-rs485.md).
+
+## Broadcast trigger and configuration
+
+V5.7.0 reserves **destination address 0** for a small set of broadcasts. Every
+listening board processes the same LF-terminated frame. **No board sends any
+reply**, including ACK, ERR or query data. Only these four commands are allowed:
+
+| Direct RS485 frame | USB command on gateway address 1 | Action on every board |
+| --- | --- | --- |
+| `0 *TRG` | `BROAD:TRIG` | Start all four ADCs in single-shot mode |
+| `0 INSTR:GAIN <gain>,<ch>` | `BROAD:GAIN <gain>,<ch>` | Set gain: 1, 2, 4 or 8 |
+| `0 INSTR:DR <rate>,<ch>` | `BROAD:DR <rate>,<ch>` | Set rate: 15, 60 or 240 SPS |
+| `0 INSTR:MODE <mode>,<ch>` | `BROAD:MODE <mode>,<ch>` | Set mode: 0 single-shot or 1 continuous |
+
+For these commands, `ch` is **0–4 on both interfaces**: 0 selects all four
+inputs on each board; 1–4 selects the same physical input on each board.
+For example, `0 INSTR:GAIN 8,0` sets every input on the bus to gain 8.
+`0 INSTR:GAIN 2,3` changes only input 3 on every board.
+
+USB `BROAD:*` commands require gateway address 1. The gateway sends one
+address-0 frame and applies the operation to its own ADCs after transmission
+succeeds. They are silent USB setters. A failed or busy transmission queues a
+local error and skips local execution; peers may already have seen a partial
+transmission, so verify state after recovery. Ordinary USB `*TRG` and channel-0
+commands remain local. `BROAD:*` wrappers cannot themselves be sent over RS485.
+
+There is **no fixed post-broadcast guard or acknowledgement wait**. Once the
+frame finishes transmitting and the driver returns to receive mode, the
+controller can send the next request. Startup and failed-transmission recovery
+still use the existing recovery rules. The receiver still rejects a completed
+request aged 300 ms or more from its first-byte receive timestamp; this age
+limit does not delay fresh broadcasts.
+
+A trigger starts conversion, rather than waiting for the result. At 15 SPS the
+nominal conversion interval is about 67 ms; the local-trigger example uses
+120 ms with margin. Direct RS485 clients may poll `MEAS:VOLT? 0` on each address
+and retry after a completed error-1001 reply until ready. USB clients should
+allow the conversion interval before querying, because a not-ready USB query
+returns no data and queues error 1001. Increasing the data rate reduces the
+conversion interval. Reading never triggers another conversion.
+
+Example through USB gateway address 1:
+
+```scpi
+BROAD:DR 240,0
+BROAD:GAIN 1,0
+BROAD:TRIG
 ```
 
-Use one ASCII space between the envelope fields. The address is 0–31 and the
-request ID is 1–4294967295; both use unsigned decimal digits. Each frame ends
-with LF; replies end with CRLF. Example for address 1's first input:
+After conversion, read USB channels 0 (the gateway's four inputs), then 5–8,
+9–12, etc. for the other boards. Direct RS485 controllers instead send
+`0 *TRG`, then individually query `1 MEAS:VOLT? 0`, `2 MEAS:VOLT? 0`, etc.
+Wait for each unicast completion before sending another request.
 
-```text
-Request: 1 123 MEAS:VOLT? 5
-Reply:   1 123 1.2345
-```
+One shared trigger frame avoids serially triggering every board and reduces
+start-time spread. The maximum spread across boards is **not hardware-qualified**;
+firmware load, I2C dispatch and ADC oscillator differences still affect it.
+A read immediately after a trigger can legitimately be not ready.
 
-`Request:` and `Reply:` are labels, not transmitted text. Query responses echo
-both fields; foreign addresses and malformed envelopes are silently discarded.
-There is no broadcast address or setter acknowledgement. A direct controller
-should avoid reusing request IDs while stale replies might still exist. The
-USB master's forwarding implementation manages its own durable request IDs.
+Broadcast queries, address changes, calibration operations, identity commands,
+reset, bootloader entry and other commands are rejected without a reply. Invalid
+arguments and execution failures also remain silent and queue an error locally.
+Silence does not establish receipt or success on every board. Verify individual
+settings using unicast configuration queries; USB can read remote settings with
+global channel numbers. `SYST:ERR?` over USB reads only the gateway's error queue;
+direct RS485 can query each board's queue separately. There is no all-board
+atomic success guarantee.
 
-A forwarded query waits up to about one second for a complete reply with the
-matching address and ID. On timeout, the master queues error 1101 and sends no
-measurement reply. A forwarded setter has no remote completion acknowledgement:
-successful transmission does not prove execution. Query the resulting setting
-when verification is required. No RS485 CRC is implemented.
+Use one controller (USB or direct RS485). Keep broadcast bursts bounded: receive
+buffers are finite, and continuous flooding can overrun them. Update every board
+to V5.7.0 or later before relying on broadcasts; earlier firmware ignores address 0.
+The host helper `RS485Client.broadcast(command)` sends one validated address-0
+frame without waiting for replies; `request(address, command)` remains unicast.
 
 ## Complete command list
 
-All arguments shown are required. A dash in the reply column means no reply.
-Channel arguments follow the rules above; `ch` is 0–128 except where noted.
+All arguments shown are required. Replies below describe USB. A dash means no
+USB reply; addressed RS485 setters return OK and queries wrap their data in OK.
+Channel arguments follow the rules above: USB `ch` is 0–128; RS485 `ch` is
+0–4. USB `BROAD:*` also uses local 0–4. Commands requiring a single input reject 0
+on both interfaces. Broadcasts never return replies over RS485.
 
 | Command | Parameters / meaning | Successful reply |
 | --- | --- | --- |
@@ -186,6 +278,10 @@ Channel arguments follow the rules above; `ch` is 0–128 except where noted.
 | `*RST` | Reload stored calibration/address; reset ADC settings and LED | — |
 | `*CLS` | Clear this board's error queue | — |
 | `*TRG` | Trigger all four local ADCs and select single-shot mode | — |
+| `BROAD:TRIG` | Trigger all boards; USB gateway address 1 only | — |
+| `BROAD:GAIN <gain>,<ch>` | Broadcast gain 1/2/4/8; local `ch`: 0–4; USB gateway only | — |
+| `BROAD:DR <rate>,<ch>` | Broadcast rate 15/60/240 SPS; local `ch`: 0–4; USB gateway only | — |
+| `BROAD:MODE <mode>,<ch>` | Broadcast mode 0/1; local `ch`: 0–4; USB gateway only | — |
 | `SYST:ERR?` | Remove the oldest error | `code,"message"` |
 | `INSTR:LED <state>` | `state`: 0=off,1=on | — |
 | `MEAS:VOLT? <ch>` | Read calibrated board-input voltage | One or four voltages |
@@ -196,22 +292,25 @@ Channel arguments follow the rules above; `ch` is 0–128 except where noted.
 | `INSTR:DR? <ch>` | Read confirmed conversion rate | One or four integers |
 | `INSTR:MODE <mode>,<ch>` | `mode`: 0=single-shot,1=continuous | — |
 | `INSTR:MODE? <ch>` | Read confirmed conversion mode | One or four integers |
-| `CAL:VOLT <ch>,<actual1>,<measured1>,<actual2>,<measured2>` | Apply two-point calibration in RAM; `ch`: 1–128 | — |
+| `CAL:VOLT <ch>,<actual1>,<measured1>,<actual2>,<measured2>` | Apply two-point calibration in RAM; USB `ch`: 1–128, RS485 `ch`: 1–4 | — |
 | `CAL? <ch>` | Read calibration coefficients | `offset,gain`, or four such pairs |
 | `CAL:RESET <ch>` | Restore nominal calibration in RAM | — |
 | `CAL:SAVE <ch>` | Save selected calibration to flash | — |
-| `INSTR:RS485:SET <address>` | Set this board's live address: 0–31 | — |
+| `INSTR:RS485:SET <address>` | Set this board's live address: 1–32 | — |
 | `INSTR:RS485?` | Read this board's live address | One integer |
 | `INSTR:RS485:SAVE` | Save this board's live address to flash | — |
-| `SYST:SER:SET <serial>` | Provision exactly four digits; USB only | — |
+| `SYST:SER:SET <serial>,<hardware>` | Set serial and hardware major.minor while unlocked; USB only | — |
+| `SYST:SER:LOCK` | Finalize manufacturing by locking identity; USB only | — |
+| `SYST:SER:LOCK?` | Read persistent identity lock; USB only | `0` unlocked or `1` locked |
 | `SYST:BOOT` | Enter the existing USB bootloader; USB only | — |
 
 ## Identification, reset and trigger
 
 ### `*IDN?`
 
-Returns `A2D Electronics,4CH Isolated ADC,<serial>,V5.0.1`. A provisioned serial
-has four digits, including leading zeros; an unprovisioned unit reports
+Returns `A2D Electronics,4CH Isolated ADC,<serial>,FW:V5.7.0 HW:<major>.<minor>`. A provisioned serial
+uses seven digits YYWWNNN for newly manufactured units, retaining leading zeros.
+Existing four-digit identities remain unchanged. An unprovisioned unit reports
 `UNASSIGNED`. This command does not change settings or clear errors.
 
 ### `*RST`
@@ -233,10 +332,11 @@ read them first if they are needed for diagnosis.
 Starts a single-shot conversion on all four local ADCs. It also changes every
 ADC's mode to 0, including inputs previously in continuous mode. It does not
 return readings or wait for all conversions to finish before accepting the
-next command. A measurement query waits for conversion readiness within the
-firmware's read timeout. A trigger failure queues error 1002.
+next command. Measurement queries return immediately; allow the configured
+conversion interval before reading. At 15 SPS allow 120 ms, including margin,
+before the first read. A trigger failure queues error 1002.
 
-Example, with no replies expected from the first two lines:
+USB example: send the first two lines, wait 120 ms at 15 SPS, then send the query:
 
 ```scpi
 INSTR:GAIN 1,0
@@ -245,7 +345,8 @@ MEAS:VOLT? 0
 ```
 
 Use `INSTR:MODE 1,0` to resume continuous conversion. There is no channel
-parameter for `*TRG` and no chain-wide trigger command.
+parameter for `*TRG`. Use `BROAD:TRIG` through the USB gateway for a chain-wide
+trigger, or `0 *TRG` directly over RS485.
 
 ### `INSTR:LED <state>`
 
@@ -258,14 +359,17 @@ turns it off. There is no LED query command.
 
 `MEAS:VOLT?` returns the calibrated voltage at the board input. `MEAS:VOLT:ADC?`
 returns the voltage at the ADC input, with PGA gain accounted for, before
-divider/calibration correction. Both report volts to four decimal places.
+divider/calibration correction. Both report volts to six decimal places, a
+reporting increment of 0.000001 V (1 µV). This retains more of the existing ADC
+result; actual ADC resolution, noise and accuracy depend on hardware settings
+and calibration. Calibration coefficient queries retain five decimal places.
 
 ```text
 Command: MEAS:VOLT? 1
-Reply:   1.2345
+Reply:   1.234500
 
 Command: MEAS:VOLT:ADC? 0
-Reply:   0.4381,0.8323,1.2266,1.6208
+Reply:   0.438100,0.832300,1.226600,1.620800
 ```
 
 The labels are not transmitted. Group readings are taken sequentially from
@@ -273,7 +377,11 @@ the four ADCs; they are not a guaranteed simultaneous sample. A measurement
 query does not itself trigger a new single-shot conversion. Use `*TRG` when
 a new single-shot acquisition is required.
 
-The firmware waits up to about 120ms per selected ADC for a ready conversion.
+Measurement queries never start conversions or wait for readiness. Completed
+samples are cached per input and invalidated by configuration changes and
+triggers. Configuration readback also preserves completed samples because
+reading the ADC consumes its new-result flag. Without a completed sample,
+reads report error 1001.
 An ADC/I2C failure or configuration mismatch queues 1001, with no partial group
 reply. Numerical output outside the formatter's supported range queues -222.
 Calibration point limits are not clamps on measurement results; negative
@@ -309,8 +417,10 @@ The USB query returns `60,60,60,60` after all four settings succeed.
 ### `INSTR:MODE <mode>,<ch>` and `INSTR:MODE? <ch>`
 
 Select or read 0=single-shot or 1=continuous conversion. The default is 1. The
-setting is not saved. Writing ADC configuration can start a conversion; use
-`*TRG` to explicitly request another single-shot acquisition.
+setting is not saved. Writing ADC configuration can start an incidental
+conversion, which single-shot reads discard until an explicit `*TRG`.
+After triggering, wait for completion before reading; repeat reads return that
+completed shot until another trigger or configuration change.
 
 ```scpi
 INSTR:MODE 0,0
@@ -320,6 +430,7 @@ INSTR:MODE? 0
 INSTR:MODE 1,0
 ```
 
+Wait for conversion completion between `*TRG` and `MEAS:VOLT?`.
 The mode query returns `0,0,0,0`; the last setter resumes continuous conversion.
 
 Configuration queries check actual ADC readback against the configuration
@@ -339,7 +450,7 @@ order is **channel, actual1, measured1, actual2, measured2**.
 - `actual1`, `actual2`: known reference voltages at the board input, in volts.
 - `measured1`, `measured2`: corresponding uncalibrated ADC-input readings from
   `MEAS:VOLT:ADC?`, in volts.
-- `ch`: one input,1–128 under the addressing rules;0 is invalid.
+- `ch`: one input: USB 1–128 under the addressing rules, RS485 1–4; 0 is invalid.
 
 The coefficients implement:
 
@@ -429,10 +540,10 @@ them first so they are not confused with the result of this operation.
 
 ### `INSTR:RS485:SET <address>`
 
-Changes the receiving board's live address to 0–31 immediately. It is temporary
-until saved. Through USB, choose address 0 for a board that must forward to a
-chain. On direct RS485, subsequent requests must use the new address and its
-new global channels. There is no acknowledgement to this setter.
+Changes the receiving board's live address to 1–32 immediately. It is temporary
+until saved. Through USB, choose address 1 for a board that must forward to a
+chain. On direct RS485, subsequent requests must use the new destination address;
+local channel numbers 1–4 stay the same. There is no acknowledgement to this setter.
 
 ### `INSTR:RS485?`
 
@@ -445,7 +556,7 @@ Saves the live address to flash. It does not save unsaved calibration changes.
 Storage failure queues -320. Example over USB:
 
 ```scpi
-INSTR:RS485:SET 1
+INSTR:RS485:SET 2
 INSTR:RS485?
 INSTR:RS485:SAVE
 SYST:ERR?
@@ -453,23 +564,59 @@ SYST:ERR?
 INSTR:RS485?
 ```
 
-Both address queries should return `1`; confirm an empty error queue as well.
+Both address queries should return `2`; confirm an empty error queue as well.
 Assign distinct addresses to boards sharing an RS485 bus.
 
-### `SYST:SER:SET <serial>` — USB only
+### `SYST:SER:SET <serial>,<hardware>` — USB only
 
-Manufacturing command to provision exactly four decimal digits, `0000`–`9999`,
-including leading zeros. It writes persistent identity immediately; no save
-command is required. An unprovisioned board reports `UNASSIGNED` through `*IDN?`.
-Repeating the same serial is permitted. Attempting a different serial on an
-already provisioned board queues 1003 and preserves the existing identity.
-Use the assigned manufacturing serial; there is no serial-unlock SCPI command.
+Manufacturing command to provision serial and hardware revision together, for
+example `SYST:SER:SET 2649001,1.0`. Serial is exactly seven digits, `YYWWNNN`.
+`YY` is the ISO week-year 2000–2099; `WW` is a valid ISO week for that year
+(01–52, or 53 where applicable); `NNN` is the sequence 001–999 within that week.
+ISO weeks start Monday, and the ISO week-year can differ from the calendar year
+around New Year. Manufacturing assigns and tracks the weekly sequence; firmware
+does not allocate numbers or check other units for duplicates. Existing four-digit
+identities remain readable and locked; this command does not renumber them.
+Hardware is major.minor, with major 1-65535 and minor 0-65535. Both values are
+persistent immediately; no save command is needed. They may be corrected while
+`SYST:SER:LOCK?` returns `0`. After `SYST:SER:LOCK`, every identity-setting
+attempt queues 1003, including the same pair. Locking is a separate final
+manufacturing step; programming identity alone does not lock it.
 
-The setter is silent. Check `SYST:ERR?`, then read the serial through `*IDN?`
-and verify it again after `*RST`. The repository's
-[`provision_identity.py`](../tools/provision_identity.py) performs these checks.
-Calibration operations and normal firmware updates preserve identity. A mass
-flash erase can remove it; it is not hardware OTP protection. RS485 use queues -200.
+The setter is silent. Check `SYST:ERR?`, read `*IDN?`, and verify again after
+`*RST`. The [provisioning helper](../tools/provision_identity.py) performs these
+checks and requires `--hardware-revision` for this firmware. Calibration and
+address operations retain identity. A mass erase can remove it; this is not
+hardware OTP. RS485 use is rejected with -200.
+
+Hardware revision is read within the fourth `*IDN?` field; there is no separate
+`SYST:HW` command. See [hardware identity and migration](hardware-identity.md).
+
+### `SYST:SER:LOCK` and `SYST:SER:LOCK?` — USB only
+
+A factory-default unit starts unlocked (`0`). Program serial and hardware,
+complete calibration and testing, then finalize manufacturing:
+
+```scpi
+SYST:SER:LOCK
+SYST:ERR?
+SYST:SER:LOCK?
+```
+
+The lock setter is silent. Read `0,"No error"` and lock status `1`, then verify
+again after `*RST`. Locking requires both identity fields to be assigned;
+otherwise it queues -200 and leaves the unit unlocked. A storage failure queues
+-320. Retrying the lock is safe, including after an interrupted attempt.
+A successful lock is mirrored to both settings pages. An interrupted attempt
+may already be locked, so check status and retry the lock after a failure.
+
+There is no unlock command or `0` parameter. Power cycles, `*RST`, calibration
+operations and address changes retain the lock. Previously assigned older
+identities migrate as locked; unassigned units remain unlocked. All three
+identity commands are USB-only; addressed RS485 use returns -200. The same
+normal firmware handles editable manufacturing and locked field operation.
+The programmed flag is stored in the CRC-protected flash settings journal,
+which provides EEPROM-like persistence; it is not hardware OTP protection.
 
 ### `SYST:BOOT` — USB only
 
@@ -493,7 +640,7 @@ USB field update with the bootloader already installed.
 
 Every `SYST:ERR?` removes the oldest queued entry and returns `code,"message"`.
 When empty it returns `0,"No error"`. Read until zero to drain the queue.
-`*CLS` discards all entries without replying.
+`*CLS` discards all entries; it is silent on USB and returns OK on RS485.
 
 The queue holds eight errors. Overflow preserves the oldest seven and replaces
 the newest occupied slot with `-350,"Queue overflow"`. Further errors while
@@ -502,7 +649,7 @@ full retain that marker. Reading frees space for new errors.
 There is one queue per board, shared between its USB and addressed RS485 access.
 Reading or clearing it through either interface affects that same queue. The
 USB master's queue is not an aggregate of the chain. An addressed peer's queue
-can be queried directly, for example `1 124 SYST:ERR?` over RS485.
+can be queried directly, for example `2 SYST:ERR?` over RS485.
 
 The queue survives USB close/open and `*RST`. It clears on `*CLS` or an MCU
 restart. It is not stored in flash. Errors do not generate unsolicited messages.
@@ -516,24 +663,25 @@ restart. It is not stored in flash. Errors do not generate unsolicited messages.
 | -200 | Execution error | USB-only command received over RS485 |
 | -222 | Data out of range | Numeric/channel/calibration/output limit rejected |
 | -224 | Illegal parameter value | Unsupported gain, rate or mode selection |
-| -320 | Storage fault | Save or durable request-ID reservation failed |
+| -320 | Storage fault | Persistent save failed |
 | -350 | Queue overflow | More errors than the queue can retain |
 | -363 | Input buffer overrun | Invalid/oversized input or forwarding frame limit exceeded |
 | -400 | Query error | A complete response cannot fit the reply buffer |
 | 1001 | ADC read failed | Measurement acquisition failed |
 | 1002 | ADC configuration failed | Configuration read/write or trigger failed |
-| 1003 | Identity locked | Attempt to replace an assigned serial |
+| 1003 | Identity locked | Identity setter attempted after the programmed flag is set |
 | 1004 | Settings reload failed | `*RST` could not reload/apply saved settings |
-| 1101 | RS485 timeout | Forwarded query received no matching complete reply |
+| 1101 | RS485 timeout | Forwarded command received no complete response within 400 ms |
 | 1102 | RS485 write failed | A complete request or reply could not be transmitted |
-| 1103 | RS485 busy | Stale receive traffic could not be drained within the bound |
+| 1103 | RS485 busy | Recovery/quiet guard not yet complete |
+| 1104 | RS485 reply deadline exceeded | Response could not finish within the 300 ms budget |
 
-Positive codes are product-specific. A peer's failed query records its original
-error on that peer; the master can subsequently record a timeout. Remote setter
-errors are not automatically collected by the master because setters have no
-RS485 acknowledgement protocol.
+Positive codes are product-specific. An addressed failure returns ERR and
+records the error on that peer. A USB gateway also queues the returned error
+locally, for both setters and queries. Missing or expired replies instead
+produce timeout error 1101 on the gateway.
 
-V5.0.1 does not implement `*ESR?`, `*ESE`, `*STB?`, `*SRE`, `*OPC`, `*OPC?`,
+V5.3.0 does not implement `*ESR?`, `*ESE`, `*STB?`, `*SRE`, `*OPC`, `*OPC?`,
 operation/questionable status trees or service-request notifications. A command
 not listed in the complete command list is not available.
 
@@ -545,10 +693,17 @@ not listed in the complete command list is not available.
 | Indicator LED | On the command | RAM only; power-up and `*RST` turn it off |
 | Calibration | On `CAL:VOLT` or `CAL:RESET` | RAM until `CAL:SAVE`; saved values load at power-up / `*RST` |
 | RS485 address | On `INSTR:RS485:SET` | RAM until `INSTR:RS485:SAVE`; saved value loads at power-up / `*RST` |
-| Serial identity | On successful provisioning | Immediately persistent and locked against a different serial |
+| Serial and hardware identity | On successful provisioning | Immediately persistent; editable until manufacturing lock |
+| Manufacturing programmed flag | On `SYST:SER:LOCK` | Immediately persistent; blocks all identity setters; no software unlock |
 | Error queue | On a detected command/operation error | RAM; retained across USB sessions and `*RST`, cleared by `*CLS` or MCU restart |
 
-A board without saved settings starts with address 0 and nominal calibration.
+A board without saved settings starts with address 1 and nominal calibration.
+On upgrade from the old journal, saved addresses 0–31 become 1–32 once. The record
+format marker prevents repeated shifts; calibration, serial identity and
+hardware revision are retained. Older supported journals migrate to hardware 1.0;
+the former request-ID word stores hardware identity under the new format marker.
+Address 0 cannot be assigned to a board; it is reserved for broadcasts.
+Channel 0 remains the local group selector within each targeted board.
 When a valid saved record contains calibration outside the current coefficient
 limits, affected inputs load nominal calibration and the repaired record is
 saved. Check calibration after an older-version migration; see the
@@ -567,6 +722,8 @@ configuration, voltages and errors without changing instrument settings.
 
 ```python
 import serial
+import time
+import re
 
 with serial.Serial("COM_TARGET", 115200, timeout=2, write_timeout=2) as device:
     device.dtr = True
@@ -587,10 +744,12 @@ with serial.Serial("COM_TARGET", 115200, timeout=2, write_timeout=2) as device:
         fields = identity.split(",")
         if fields[:2] != ["A2D Electronics", "4CH Isolated ADC"]:
             raise RuntimeError("Unexpected device")
-        if len(fields) != 4 or fields[3] != "V5.0.1":
+        revision = re.fullmatch(r"FW:(V[0-9]+\.[0-9]+\.[0-9]+) HW:([0-9]+\.[0-9]+|UNASSIGNED)", fields[3]) if len(fields) == 4 else None
+        if revision is None or revision[1] != "V5.7.0":
             raise RuntimeError("Use the manual matching the installed firmware")
 
         print("Gains:", query("INSTR:GAIN? 0"))
+        time.sleep(.12)  # Allow startup/configuration conversion to complete.
         print("Volts:", [float(v) for v in query("MEAS:VOLT? 0").split(",")])
         for _ in range(9):  # At most eight queued entries, then the empty reply.
             error = query("SYST:ERR?")
@@ -613,15 +772,15 @@ session before issuing another query.
 | Symptom | Check |
 | --- | --- |
 | No USB reply | Correct port/device, DTR asserted, LF sent, no competing serial monitor, finite host timeout |
-| No reply after a setter | Expected; use an explicit query to verify the result |
+| No USB reply after a setter | Expected; use an explicit query to verify the result |
 | No reply after a query | Read `SYST:ERR?`; confirm command spelling, parameters and channel rules |
 | Unexpected error when checking a command | Drain older errors first; the queue returns oldest first |
-| Channel 0 query silent over RS485 | Select a global channel owned by that peer |
+| RS485 query with channels 5–128 returns ERR | Use local 1–4, or 0 for the local group |
 | Configuration differs after reconnect/reset | USB reconnect preserves live settings; `*RST` restores ADC defaults and saved calibration/address |
 | Calibration/address changes lost | Send the corresponding save command and check errors before restart |
 | Mode unexpectedly 0 | `*TRG` selects single-shot mode on all four ADCs |
 | Missing-peer error 1101 | Check peer power, address, RS485 wiring and matching firmware; the master cannot infer why a peer stayed silent |
-| Storage error -320 while forwarding | Persistent request-ID allocation may be disabled or a flash operation may have failed. `*RST` does not restart the counter; a known legacy migration can require controlled service recovery. |
+| Storage error -320 | A persistent save failed; inspect stored settings before retrying. Forwarding uses no flash allocation. |
 | Error 1001 or 1002 | ADC acquisition/configuration failed; inspect the queue and retry only after resolving the underlying condition |
 | USB port disappears after `SYST:BOOT` | Expected bootloader transition; use the supplied updater |
 
@@ -631,6 +790,101 @@ commas between arguments. V5.0.0 removed immediate error lines and provisioning
 together. Do not use older `MEAS:VOLT 1?`, `CAL 1?`, or channel-last calibration
 examples with this firmware.
 
+V5.1.0 changed RS485 channels to local 1–4 and enabled local channel 0 groups.
+V5.2.0 changes board addresses to 1–32, with address 1 as the USB gateway. USB
+global channel numbers remain 1–128. Saved old addresses shift up by one once
+during upgrade, preserving their USB channel groups. Use the current updater and
+update all bus peers; older addressing formats cannot be mixed with this one.
+The new settings format is not readable by older firmware; the updater blocks
+such downgrades.
+
 For maintenance details, see [syntax migration](scpi-syntax.md),
 [error handling and qualification](scpi-errors.md), and
 [USB firmware updates](updating-firmware.md).
+
+### V5.3.0 acquisition and persistence
+
+Single-shot results require explicit `*TRG`; incidental configuration
+conversions are discarded. Read after completion. In continuous mode, conversion starts when configured and
+subsequent reads return the latest completed sample. *TRG starts all four ADCs
+together through their I2C general-call conversion command.
+
+Request-ID allocation and reservations are removed. The old journal word is
+retained as unused data in V5.3.0; V5.4.0 repurposes it for persistent hardware
+identity under a new storage marker, preserving record size and coefficient layout. Flash
+save commands acknowledge over RS485 only after the write is verified.
+The design target is at least 128 channel reads per second. The two-board
+qualification establishes transaction capacity, not 32-board electrical loading.
+
+### V5.4.0 hardware identity
+
+The fourth `*IDN?` field contains both `FW:` and `HW:` revisions. Existing units
+migrate to persistent hardware 1.0. Manufacturing provisions serial/hardware as
+a pair; older host code that expects only a firmware token in field four must
+use the new parser. Use the current uploader; downgrading below V5.4.0 is blocked
+because the storage marker changed. No measurement/configuration query syntax
+or RS485 envelope change is introduced by this update.
+
+## V5.5.0 manufacturing serials
+
+New provisioning uses YYWWNNN. Existing serials, hardware revisions, calibration
+and addresses are preserved. See [identity and storage details](hardware-identity.md).
+Use the updated uploader; downgrades below V5.5.0 are blocked before reset to
+protect seven-digit identity records. Voltage queries include the six-decimal
+reporting follow-up; the frozen V5.4.0 qualification applies to its earlier image.
+
+## V5.6.0 explicit manufacturing lock
+
+Identity can be corrected after programming and before final locking. Use the
+normal firmware and `SYST:SER:LOCK` at the end of manufacturing. A new record
+marker preserves the persistent programmed flag; older assigned identities
+migrate as locked. Use the current uploader: downgrades below V5.6.0 are blocked
+before reset/reload to preserve this protection. Calibration and address storage
+stay in the same locations. Earlier hardware qualification applies only to its
+frozen firmware image; this follow-up has separate software/build checks.
+
+## V5.7.0 silent broadcasts
+
+Address 0 supports trigger and gain/rate/mode setters with no RS485 replies.
+USB gateway `BROAD:*` wrappers transmit once and apply locally. There is no fixed
+post-broadcast guard. Identity format, manufacturing lock and unicast
+completion/recovery rules are unchanged. Both units passed the
+[V5.7.0 two-board hub check](V5.7.0-hub-check-2026-12-08.md), including 600 broadcast
+acquisitions and restoration. Exact analog aperture remains unmeasured; later
+digital timing bounds are documented below. Earlier multi-hour qualification
+applies only to its frozen image.
+
+## Development-board serial migration
+
+Development units formerly labeled 0001 and 0003 now report 2650001 and 2650002,
+respectively. Their chip-derived USB identifiers remain unchanged. Both remain
+locked and run normal V5.7.0. A separate, restricted service image performed
+this one-time migration while preserving calibration, hardware revision and
+settings; it adds no commands to the normal command set above. See the
+[development-unit ledger](development-unit-serials.json) and
+[service procedure](../service/identity_migration/README.md).
+
+## Measured collection timing
+
+The [2026-12-09 clean eight-channel benchmark](clean-scan-benchmark-2026-12-09.md)
+ran 7,200 scans through the hub using both gateway directions. Batched local-group
+plus remote-channel queries collected the latest eight values in 11.37–11.49 ms
+at all three ADC rates. Fresh broadcast-triggered scans, including empirically
+qualified conversion allowances, had medians of 76.91–78.64 ms at 15 SPS,
+28.73–28.97 ms at 60 SPS and 17.43–17.67 ms at 240 SPS. Setup and verification
+queries were outside timed scans. These are bench observations, not response-time
+guarantees for every installation. Faster continuous polling can repeat samples.
+
+Recorded channel reply-arrival spread is delivery timing. The inputs were
+unconnected and actual sampling-time skew remains unmeasured. See the report's
+per-channel CSV and limits before using these figures for signal alignment.
+
+## Diagnostic conversion timing results
+
+A separate [2026-12-09 diagnostic build](adc-skew-diagnostic-2026-12-09.md)
+measured command-start and RDY completion intervals without an external signal.
+It found tightly grouped broadcast starts but differing conversion durations,
+and drift between successive continuous conversions. Normal firmware contains
+no diagnostic commands or timestamps. These are digital timing observations;
+precise analog aperture remains unmeasured. Both boards were restored to normal
+V5.7.0 and their original settings afterward.

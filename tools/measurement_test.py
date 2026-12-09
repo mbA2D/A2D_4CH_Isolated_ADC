@@ -109,7 +109,7 @@ def run(args):
             measured = vector(query("MEAS:VOLT? 1"), 1)[0]
             report["temporary_calibration"] = {"raw_volts": raw, "volts": measured,
                                                  "expected_from_displayed_raw": (raw + 0.125) * 2.75}
-            # Queries are separate conversions, each rounded to 4 decimals.
+            # Separate measurement queries may observe different conversions.
             check("calibration affects actual ADC reading", abs(measured - (raw + 0.125) * 2.75) < 0.002)
             check("nonfinite calibration rejected", expect_error(connection, identity, "CAL:VOLT 1,0,nan,5,1", -128) == -128)
             check("invalid calibration preserves current coefficients", query("CAL? 1") == "-0.12500,2.75000")

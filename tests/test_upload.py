@@ -8,10 +8,56 @@ from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from device_snapshot import identify
-from usb_upload import check_image, dfu_interfaces, require_single_maple, reset_to_bootloader, update
+from usb_upload import check_image, dfu_interfaces, require_single_maple, reset_to_bootloader, update, expected_saved_address
 
 
 class UploadTargetTests(unittest.TestCase):
+    def test_one_based_migration_and_repeat_update_expectations(self):
+        for old,new in (("0","1"),("1","2"),("31","32")):
+            self.assertEqual(expected_saved_address("V5.1.0","V5.2.0",old),new)
+        for address in ("1","32"):
+            self.assertEqual(expected_saved_address("V5.2.0","V5.2.0",address),address)
+        self.assertEqual(expected_saved_address("V5.0.1","V5.1.0","7"),"7")
+        for source,address in (("V5.1.0","32"),("V5.2.0","0"),("V5.2.0","33"),("V5.1.0","garbage")):
+            with self.assertRaises(RuntimeError):expected_saved_address(source,"V5.2.0",address)
+
+    def test_one_based_downgrade_aborts_before_reload_or_reset(self):
+        with tempfile.TemporaryDirectory() as directory:
+            args=SimpleNamespace(binary=Path(directory)/'firmware.bin',serial='0003',version='V5.1.0',port='COM10',usb_serial='UID')
+            identity='A2D Electronics,4CH Isolated ADC,0003,V5.2.0'
+            state={'identity':identity,'usb_serial':'UID','usb_location':'1-A','queries':{'CAL? 0':'saved','INSTR:RS485?':'1'}}
+            descriptor=SimpleNamespace(device='COM10',serial_number='UID',location='1-A');connection=MagicMock()
+            with patch('usb_upload.check_image'),patch('usb_upload.snapshot',return_value=state), \
+                 patch('usb_upload.identify',return_value=(connection,descriptor,identity)), \
+                 patch('usb_upload.read_snapshot') as reload,patch('usb_upload.reset_to_bootloader') as reset, \
+                 patch('usb_upload.subprocess.run') as process:
+                with self.assertRaisesRegex(RuntimeError,'Downgrade'):update(args)
+            reload.assert_not_called();reset.assert_not_called();process.assert_not_called();connection.close.assert_called_once()
+
+    def test_migrated_addresses_are_checked_after_dfu(self):
+        for source,old,new in (('V5.1.0','0','1'),('V5.1.0','31','32'),('V5.2.0','1','1'),('V5.2.0','32','32')):
+            with self.subTest(source=source,address=old),tempfile.TemporaryDirectory() as directory:
+                folder=Path(directory);binary=folder/'firmware.bin'
+                binary.write_bytes(struct.pack('<II',0x20005000,0x08002101)+b'A2D Electronics\0' + b'4CH Isolated ADC\0V5.2.0\0')
+                writer=folder/'writer.exe';writer.write_bytes(b'More than one')
+                args=SimpleNamespace(binary=binary,serial='0003',version='V5.2.0',port='COM10',usb_serial='UID',dfu_util=folder/'dfu.exe',maple_dfu_util=writer,allow_settings_reset=False)
+                identity='A2D Electronics,4CH Isolated ADC,0003,'+source
+                before={'identity':identity,'usb_serial':'UID','usb_location':'1-A','port':'COM10','queries':{'CAL? 0':'saved','INSTR:RS485?':old}}
+                after={**before,'identity':'A2D Electronics,4CH Isolated ADC,0003,V5.2.0','queries':{'CAL? 0':'saved','INSTR:RS485?':new}}
+                descriptor=SimpleNamespace(device='COM10',serial_number='UID',location='1-A');connection=MagicMock()
+                connection.write.return_value=len(b'SYST:BOOT\n')
+                listing='Found DFU: [1eaf:0003] path="1-A", alt=2, name="Flash 0x8002000"'
+                def process(command,**kwargs):return SimpleNamespace(stdout=listing if command[-1]=='-l' else 'finished!',stderr='',returncode=0)
+                with patch('usb_upload.snapshot',side_effect=[before,after]) as snapshots,patch('usb_upload.read_snapshot',return_value=before), \
+                     patch('usb_upload.identify',return_value=(connection,descriptor,identity)),patch('usb_upload.subprocess.run',side_effect=process), \
+                     patch('usb_upload.list_ports.comports',return_value=[descriptor]),patch('usb_upload.time.sleep'):
+                    update(args)
+                self.assertTrue(snapshots.call_args.kwargs['reload_settings'])
+                import json
+                timeline=json.loads(next((folder/'uploads').glob('*/timeline.json')).read_text())
+                self.assertTrue(timeline[-1]['settings_preserved'])
+                self.assertEqual(timeline[-1]['address_migrated'],old!=new)
+
     def test_new_application_uses_scpi_boot_command(self):
         for version in ("V2.1.3", "V3.0.0"):
             connection = MagicMock()
@@ -131,7 +177,7 @@ class UploadTargetTests(unittest.TestCase):
     def test_unknown_snapshot_version_stops_before_any_command(self):
         from device_snapshot import read_snapshot
         c = MagicMock()
-        with self.assertRaisesRegex(RuntimeError, "Unrecognized firmware version"):
+        with self.assertRaisesRegex(RuntimeError, "identity|revision|firmware"):
             read_snapshot(c, SimpleNamespace(), "UNKNOWN", reload_settings=True)
         c.write.assert_not_called()
 

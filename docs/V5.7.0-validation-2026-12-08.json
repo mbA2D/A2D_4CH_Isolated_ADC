@@ -1,0 +1,138 @@
+{
+  "version": "V5.7.0",
+  "local_date": "2026-12-08",
+  "passed": true,
+  "restored": true,
+  "firmware_bytes": 46268,
+  "sha256": "b3bed8a0d2d6d8b8af1a68cb0c84a62a9ecc96a9cffaabc65a75b32600064432",
+  "checks": {
+    "broadcast_configuration": 102,
+    "invalid_broadcast_rejected": 6,
+    "ordinary_usb_trigger_stays_local": 2,
+    "early_read_not_ready": 2,
+    "broadcast_acquisitions": 600,
+    "real_channel_samples": 4800,
+    "raw_channel_samples": 4800
+  },
+  "link_counts": {
+    "USB_query_replies": 1720,
+    "forwarded_queries": 658,
+    "remote_USB_comparisons": 410,
+    "forwarded_setter_checks": 72,
+    "ordered_burst_replies": 96,
+    "simultaneous_USB_RS485_rounds": 200,
+    "highest_address_channel_checks": 48
+  },
+  "forwarded_query_latency_ms": {
+    "median": 2.47,
+    "maximum": 3.565
+  },
+  "directions": [
+    {
+      "gateway": "0003",
+      "peer": "0001",
+      "rates": [
+        {
+          "rate_sps": 15,
+          "cycles": 100,
+          "group_round_trip_ms": {
+            "median": 113.9268999977503,
+            "maximum": 116.75069999182597
+          }
+        },
+        {
+          "rate_sps": 60,
+          "cycles": 100,
+          "group_round_trip_ms": {
+            "median": 53.66294999839738,
+            "maximum": 55.59980001999065
+          }
+        },
+        {
+          "rate_sps": 240,
+          "cycles": 100,
+          "group_round_trip_ms": {
+            "median": 35.717149992706254,
+            "maximum": 39.75860000355169
+          }
+        }
+      ],
+      "configuration_then_remote_query_ms": {
+        "median": 4.030799958854914,
+        "maximum": 5.882299970835447
+      },
+      "trigger_dispatch_summary_ms": {
+        "median": 3.1697499798610806,
+        "maximum": 3.6962999729439616
+      }
+    },
+    {
+      "gateway": "0001",
+      "peer": "0003",
+      "rates": [
+        {
+          "rate_sps": 15,
+          "cycles": 100,
+          "group_round_trip_ms": {
+            "median": 113.63440001150593,
+            "maximum": 115.30399997718632
+          }
+        },
+        {
+          "rate_sps": 60,
+          "cycles": 100,
+          "group_round_trip_ms": {
+            "median": 53.5795999749098,
+            "maximum": 55.37260003620759
+          }
+        },
+        {
+          "rate_sps": 240,
+          "cycles": 100,
+          "group_round_trip_ms": {
+            "median": 35.519650002243,
+            "maximum": 36.968300002627075
+          }
+        }
+      ],
+      "configuration_then_remote_query_ms": {
+        "median": 4.026500042527914,
+        "maximum": 5.777299986220896
+      },
+      "trigger_dispatch_summary_ms": {
+        "median": 3.1805000035092235,
+        "maximum": 3.3614999847486615
+      }
+    }
+  ],
+  "final_state": {
+    "0003": {
+      "*IDN?": "A2D Electronics,4CH Isolated ADC,0003,FW:V5.7.0 HW:1.0",
+      "INSTR:RS485?": "1",
+      "CAL? 0": "0.00000,2.81818,0.00000,2.81818,0.00000,2.81818,0.00000,2.81818",
+      "INSTR:GAIN? 0": "1,1,1,1",
+      "INSTR:DR? 0": "15,15,15,15",
+      "INSTR:MODE? 0": "1,1,1,1",
+      "SYST:SER:LOCK?": "1",
+      "SYST:ERR?": "0,\"No error\""
+    },
+    "0001": {
+      "*IDN?": "A2D Electronics,4CH Isolated ADC,0001,FW:V5.7.0 HW:1.0",
+      "INSTR:RS485?": "1",
+      "CAL? 0": "0.00053,2.83073,-0.00093,2.82885,0.00052,2.81886,0.00002,2.81292",
+      "INSTR:GAIN? 0": "1,1,1,1",
+      "INSTR:DR? 0": "15,15,15,15",
+      "INSTR:MODE? 0": "1,1,1,1",
+      "SYST:SER:LOCK?": "1",
+      "SYST:ERR?": "0,\"No error\""
+    }
+  },
+  "synchronization_spread": "Not measured",
+  "scope": "Two real boards, USB gateway in both directions, existing hub and RS485 connection; unconnected inputs; no voltage reference",
+  "limitations": [
+    "No direct external-RS485-master bench test in this run",
+    "No maximum broadcast-rate or long-duration soak qualification",
+    "USB query latency does not measure ADC sampling alignment"
+  ],
+  "local_evidence_directory": "D:\\Documents\\A2D\\Projects\\003 - Isolated 4CH ADC\\Validation\\2026-12-08_V5.7.0_Broadcast_Hub"
+}

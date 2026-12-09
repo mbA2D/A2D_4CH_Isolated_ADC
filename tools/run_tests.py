@@ -30,6 +30,8 @@ def main():
         ("test_uart", root / "tests/test_uart.c", "uart_fakes", [scpi / "src/A2D_ScpiLineReader.c"]),
         ("test_services", root / "tests/test_services.cpp", "service_fakes", [root / ("A2D_" + module + ".c") for module in
             ("Calibration", "SettingsStore", "Measurement", "4CH_Isolated_ADC", "Flash")]),
+        ("test_identity_migration", root / "tests/test_services.cpp", "service_fakes", [root / ("A2D_" + module + ".c") for module in
+            ("Calibration", "SettingsStore", "Measurement", "4CH_Isolated_ADC", "Flash")]),
         ("test_io", root / "tests/test_io.c", None, [root / "A2D_IO.c"]),
     )
     # Match the target's binary32/binary64 behavior, avoiding x87 excess precision.
@@ -41,14 +43,15 @@ def main():
         if fakes:
             includes += ["-I", str(root / "tests" / fakes)]
         includes += ["-I", str(root)]
+        suite_flags = flags + (["-DA2D_IDENTITY_MIGRATION_SERVICE"] if name == "test_identity_migration" else [])
         objects = []
         for index, source in enumerate(sources):
             output = directory / (str(index) + "_" + source.stem + ".o")
-            subprocess.run([cc, "-std=c11", *flags, *includes, "-c", str(source), "-o", str(output)], check=True)
+            subprocess.run([cc, "-std=c11", *suite_flags, *includes, "-c", str(source), "-o", str(output)], check=True)
             objects.append(str(output))
         executable = directory / (name + ".exe")
         compiler, standard = (cxx, "-std=c++11") if test.suffix == ".cpp" else (cc, "-std=c11")
-        subprocess.run([compiler, standard, *flags, *includes, str(test), *objects, "-o", str(executable)], check=True)
+        subprocess.run([compiler, standard, *suite_flags, *includes, str(test), *objects, "-o", str(executable)], check=True)
         subprocess.run([str(executable)], check=True, timeout=30)
 
     # Build a copied distributable using only a C compiler and its own files.

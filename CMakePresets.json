@@ -1,10 +1,49 @@
 {
   "version": 3,
-  "configurePresets": [{
-    "name": "release", "displayName": "STM32F103 HAL / Maple USB",
-    "generator": "Ninja", "binaryDir": "${sourceDir}/build/release",
-    "toolchainFile": "${sourceDir}/cmake/arm-gcc.cmake",
-    "cacheVariables": {"CMAKE_BUILD_TYPE": "MinSizeRel"}
-  }],
-  "buildPresets": [{"name": "release", "configurePreset": "release"}]
+  "configurePresets": [
+    {
+      "name": "release",
+      "displayName": "STM32F103 HAL / Maple USB",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/release",
+      "toolchainFile": "${sourceDir}/cmake/arm-gcc.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "MinSizeRel",
+        "A2D_IDENTITY_MIGRATION_SERVICE": "OFF",
+        "A2D_SKEW_DIAGNOSTIC": "OFF"
+      }
+    },
+    {
+      "name": "identity-migration-service",
+      "displayName": "Temporary USB identity migration \u2014 not production firmware",
+      "inherits": "release",
+      "binaryDir": "${sourceDir}/build/identity-migration-service",
+      "cacheVariables": {
+        "A2D_IDENTITY_MIGRATION_SERVICE": "ON"
+      }
+    },
+    {
+      "name": "adc-skew-diagnostic",
+      "displayName": "Temporary ADC timing diagnostic",
+      "inherits": "release",
+      "binaryDir": "${sourceDir}/build/adc-skew-diagnostic",
+      "cacheVariables": {
+        "A2D_SKEW_DIAGNOSTIC": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "release",
+      "configurePreset": "release"
+    },
+    {
+      "name": "identity-migration-service",
+      "configurePreset": "identity-migration-service"
+    },
+    {
+      "name": "adc-skew-diagnostic",
+      "configurePreset": "adc-skew-diagnostic"
+    }
+  ]
 }

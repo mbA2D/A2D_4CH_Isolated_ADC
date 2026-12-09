@@ -1,0 +1,162 @@
+{
+  "local_date": "2026-12-08",
+  "passed": true,
+  "normal_firmware": "V5.7.0",
+  "normal_image_unchanged": true,
+  "normal_sha256": "b3bed8a0d2d6d8b8af1a68cb0c84a62a9ecc96a9cffaabc65a75b32600064432",
+  "service_sha256": "6727c69eb25b6bdd4cb2779c4fe72d7dbd37f2813f8daf5bc9880e643f256c44",
+  "service_binary_bytes": 45668,
+  "normal_binary_bytes": 46268,
+  "service_commands_absent_after_restore": true,
+  "normal_locked_setter_rejected_with": 1003,
+  "migrations": [
+    {
+      "started_utc": "2026-12-09T04:48:49.716503+00:00",
+      "previous_serial": "0001",
+      "new_serial": "2650001",
+      "usb_chip_id": "4976386E3659",
+      "usb_location": "1-10.4.1.1.1.1",
+      "passed": true,
+      "before_records": [
+        {
+          "hex": "414344368a000000ae2a354000f00a3ae10b354000d073ba33683440004c083ae20634400000a8370100000000000100010000404ae27a39dec0dec0",
+          "sequence": 138,
+          "address": 1,
+          "hardware": 65536,
+          "serial_word": 1073741825,
+          "unchanged_bytes": "ae2a354000f00a3ae10b354000d073ba33683440004c083ae20634400000a8370100000000000100"
+        },
+        {
+          "hex": "4143443589000000ae2a354000f00a3ae10b354000d073ba33683440004c083ae20634400000a837010000000000010001000000cae1ed43dec0dec0",
+          "sequence": 137,
+          "address": 1,
+          "hardware": 65536,
+          "serial_word": 1073741825,
+          "unchanged_bytes": "ae2a354000f00a3ae10b354000d073ba33683440004c083ae20634400000a8370100000000000100"
+        }
+      ],
+      "after_records": [
+        {
+          "hex": "414344368c000000ae2a354000f00a3ae10b354000d073ba33683440004c083ae20634400000a8370100000000000100916f28c0b1c8f0fadec0dec0",
+          "sequence": 140,
+          "address": 1,
+          "hardware": 65536,
+          "serial_word": 3223875473,
+          "unchanged_bytes": "ae2a354000f00a3ae10b354000d073ba33683440004c083ae20634400000a8370100000000000100"
+        },
+        {
+          "hex": "414344368b000000ae2a354000f00a3ae10b354000d073ba33683440004c083ae20634400000a8370100000000000100916f28c0a54ee54adec0dec0",
+          "sequence": 139,
+          "address": 1,
+          "hardware": 65536,
+          "serial_word": 3223875473,
+          "unchanged_bytes": "ae2a354000f00a3ae10b354000d073ba33683440004c083ae20634400000a8370100000000000100"
+        }
+      ],
+      "final_identity": "A2D Electronics,4CH Isolated ADC,2650001,FW:V5.7.0 HW:1.0",
+      "locked": true,
+      "calibration_hardware_address_preserved_byte_for_byte": true,
+      "normal_firmware_restore_required": true
+    },
+    {
+      "started_utc": "2026-12-09T04:49:37.999390+00:00",
+      "previous_serial": "0003",
+      "new_serial": "2650002",
+      "usb_chip_id": "4977386D3659",
+      "usb_location": "1-10.4.1.1.1.4",
+      "passed": true,
+      "before_records": [
+        {
+          "hex": "4143443684010000175d344000000000175d344000000000175d344000000000175d34400000000001000000000001000300004003f5e920dec0dec0",
+          "sequence": 388,
+          "address": 1,
+          "hardware": 65536,
+          "serial_word": 1073741827,
+          "unchanged_bytes": "175d344000000000175d344000000000175d344000000000175d3440000000000100000000000100"
+        },
+        {
+          "hex": "4143443583010000175d344000000000175d344000000000175d344000000000175d344000000000010000000000010003000000f345b9acdec0dec0",
+          "sequence": 387,
+          "address": 1,
+          "hardware": 65536,
+          "serial_word": 1073741827,
+          "unchanged_bytes": "175d344000000000175d344000000000175d344000000000175d3440000000000100000000000100"
+        }
+      ],
+      "after_records": [
+        {
+          "hex": "4143443686010000175d344000000000175d344000000000175d344000000000175d3440000000000100000000000100926f28c0ed0b18addec0dec0",
+          "sequence": 390,
+          "address": 1,
+          "hardware": 65536,
+          "serial_word": 3223875474,
+          "unchanged_bytes": "175d344000000000175d344000000000175d344000000000175d3440000000000100000000000100"
+        },
+        {
+          "hex": "4143443685010000175d344000000000175d344000000000175d344000000000175d3440000000000100000000000100926f28c0893ecaebdec0dec0",
+          "sequence": 389,
+          "address": 1,
+          "hardware": 65536,
+          "serial_word": 3223875474,
+          "unchanged_bytes": "175d344000000000175d344000000000175d344000000000175d3440000000000100000000000100"
+        }
+      ],
+      "final_identity": "A2D Electronics,4CH Isolated ADC,2650002,FW:V5.7.0 HW:1.0",
+      "locked": true,
+      "calibration_hardware_address_preserved_byte_for_byte": true,
+      "normal_firmware_restore_required": true
+    }
+  ],
+  "post_migration_link_counts": {
+    "USB_query_replies": 1332,
+    "forwarded_queries": 466,
+    "remote_USB_comparisons": 218,
+    "forwarded_setter_checks": 72,
+    "ordered_burst_replies": 96,
+    "simultaneous_USB_RS485_rounds": 200,
+    "highest_address_channel_checks": 48
+  },
+  "post_migration_broadcast_checks": {
+    "broadcast_configuration": 102,
+    "invalid_broadcast_rejected": 6,
+    "ordinary_usb_trigger_stays_local": 2,
+    "early_read_not_ready": 2,
+    "broadcast_acquisitions": 60,
+    "real_channel_samples": 480,
+    "raw_channel_samples": 480
+  },
+  "settings_restored": true,
+  "software_checks": {
+    "application_groups": 73,
+    "normal_service_groups": 22,
+    "migration_service_groups": 24,
+    "portable_scpi_groups": 16,
+    "numeric_cases": 26,
+    "python_tests": 75
+  },
+  "final_state": {
+    "2650002": {
+      "*IDN?": "A2D Electronics,4CH Isolated ADC,2650002,FW:V5.7.0 HW:1.0",
+      "INSTR:RS485?": "1",
+      "CAL? 0": "0.00000,2.81818,0.00000,2.81818,0.00000,2.81818,0.00000,2.81818",
+      "INSTR:GAIN? 0": "1,1,1,1",
+      "INSTR:DR? 0": "15,15,15,15",
+      "INSTR:MODE? 0": "1,1,1,1",
+      "SYST:SER:LOCK?": "1",
+      "SYST:ERR?": "0,\"No error\""
+    },
+    "2650001": {
+      "*IDN?": "A2D Electronics,4CH Isolated ADC,2650001,FW:V5.7.0 HW:1.0",
+      "INSTR:RS485?": "1",
+      "CAL? 0": "0.00053,2.83073,-0.00093,2.82885,0.00052,2.81886,0.00002,2.81292",
+      "INSTR:GAIN? 0": "1,1,1,1",
+      "INSTR:DR? 0": "15,15,15,15",
+      "INSTR:MODE? 0": "1,1,1,1",
+      "SYST:SER:LOCK?": "1",
+      "SYST:ERR?": "0,\"No error\""
+    }
+  },
+  "physical_scope": "Two boards through existing USB hub and RS485 connection; both gateway directions; inputs unconnected",
+  "sampling_spread": "Not measured",
+  "local_evidence_directory": "D:\\Documents\\A2D\\Projects\\003 - Isolated 4CH ADC\\Validation\\2026-12-08_YYWWNNN_Migration"
+}

@@ -3,11 +3,13 @@
 import argparse
 import json
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 import serial
 from serial.tools import list_ports
+from device_identity import revisions
 
 
 def identify(port, expected_serial, expected_usb_serial=None):
@@ -26,6 +28,7 @@ def identify(port, expected_serial, expected_usb_serial=None):
             "A2D Electronics", "4CH Isolated ADC", expected_serial
         ]:
             raise RuntimeError(f"Unexpected identity on {port}: {response!r}; stopped")
+        revisions(response)
         return connection, descriptor, response
     except BaseException:
         connection.close()
@@ -34,9 +37,7 @@ def identify(port, expected_serial, expected_usb_serial=None):
 
 def read_snapshot(connection, descriptor, identity, *, reload_settings=False):
     """Read through an already verified connection; optional reload is explicit."""
-    version = identity.rsplit(",", 1)[-1]
-    if not re.fullmatch(r"V[0-9]+\.[0-9]+\.[0-9]+", version):
-        raise RuntimeError("Unrecognized firmware version for query syntax")
+    version, hardware = revisions(identity)
     parsed_version = tuple(map(int, version[1:].split(".")))
     legacy = parsed_version < (4, 0, 0)
     queued_errors = parsed_version >= (5, 0, 0)
@@ -52,12 +53,16 @@ def read_snapshot(connection, descriptor, identity, *, reload_settings=False):
             error = connection.readline().decode("ascii", errors="replace").strip()
             if error != '0,"No error"':
                 raise RuntimeError(f"Settings reload failed: {error!r}")
+    if parsed_version >= (5, 3, 0):
+        time.sleep(.12)  # Explicit startup/conversion settling; measurement queries never wait.
     result = {
         "time_utc": datetime.now(timezone.utc).isoformat(),
         "port": descriptor.device,
         "usb_serial": descriptor.serial_number,
         "usb_location": descriptor.location,
         "identity": identity,
+        "firmware_version": version,
+        "hardware_revision": hardware,
         "settings_view": "stored_after_reload" if reload_settings else "live",
         "queries": {},
     }
@@ -68,6 +73,8 @@ def read_snapshot(connection, descriptor, identity, *, reload_settings=False):
         "MEAS:VOLT:ADC? 0": "MEAS:VOLT:ADC 0?",
     }
     for command in ("INSTR:RS485?", "CAL? 0", "MEAS:VOLT? 0", "MEAS:VOLT:ADC? 0"):
+        if parsed_version >= (5, 3, 0) and command.startswith("MEAS:"):
+            time.sleep(.12)
         wire_command = legacy_queries.get(command, command) if legacy else command
         connection.write((wire_command + "\n").encode("ascii"))
         response = connection.readline().decode("ascii", errors="replace").strip()
@@ -81,10 +88,10 @@ def read_snapshot(connection, descriptor, identity, *, reload_settings=False):
     return result
 
 
-def snapshot(port, expected_serial, expected_usb_serial=None):
+def snapshot(port, expected_serial, expected_usb_serial=None, *, reload_settings=False):
     connection, descriptor, identity = identify(port, expected_serial, expected_usb_serial)
     with connection:
-        return read_snapshot(connection, descriptor, identity)
+        return read_snapshot(connection, descriptor, identity, reload_settings=reload_settings)
 
 
 if __name__ == "__main__":

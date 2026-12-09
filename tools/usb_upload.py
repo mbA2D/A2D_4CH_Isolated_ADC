@@ -14,6 +14,7 @@ from serial.tools import list_ports
 
 from device_snapshot import identify, snapshot, read_snapshot
 from provision_identity import provision
+from device_identity import firmware_version, revisions, validate_serial
 
 APPLICATION_START = 0x08002000
 APPLICATION_END = 0x0800F800
@@ -100,6 +101,31 @@ def require_single_maple(output, physical_path):
         raise RuntimeError("Legacy Maple upload requires exactly one DFU device at the verified USB path")
 
 
+def expected_saved_address(running_version, target_version, address):
+    def version(value):
+        if not re.fullmatch(r'V[0-9]+\.[0-9]+\.[0-9]+', value):
+            raise RuntimeError('Unrecognized firmware version for address migration')
+        return tuple(map(int, value[1:].split('.')))
+    running, target = version(running_version), version(target_version)
+    if running >= (5, 6, 0) and target < (5, 6, 0):
+        raise RuntimeError('Downgrade cannot preserve the manufacturing identity lock; refusing reset')
+    if running >= (5, 5, 0) and target < (5, 5, 0):
+        raise RuntimeError('Downgrade cannot read YYWWNNN serial identity; refusing reset')
+    if running >= (5, 4, 0) and target < (5, 4, 0):
+        raise RuntimeError('Downgrade cannot read the hardware-identity journal; refusing reset')
+    if running >= (5, 2, 0) and target < (5, 2, 0):
+        raise RuntimeError('Downgrade cannot read the one-based settings journal; refusing reset')
+    if target >= (5, 2, 0):
+        if not re.fullmatch(r'[0-9]{1,2}', address):
+            raise RuntimeError('Invalid saved board address')
+        number = int(address)
+        if running < (5, 2, 0):
+            if not 0 <= number <= 31:raise RuntimeError('Invalid legacy board address')
+            return str(number + 1)
+        if not 1 <= number <= 32:raise RuntimeError('Invalid one-based board address')
+    return address
+
+
 def update(args):
     check_image(args.binary, args.serial, args.version)
     if args.port == "UNSET":
@@ -129,13 +155,16 @@ def update(args):
     try:
         if not descriptor.location or descriptor.location != before["usb_location"]:
             raise RuntimeError("USB path changed between verification steps; refusing reset")
+        running_version = firmware_version(identity)
+        expected_saved_address(running_version, args.version, before['queries']['INSTR:RS485?'])
         live = before
         before = read_snapshot(connection, descriptor, identity, reload_settings=True)
+        expected_address = expected_saved_address(running_version, args.version, before['queries']['INSTR:RS485?'])
         (records / "before.json").write_text(json.dumps(before, indent=2) + "\n", encoding="utf-8")
         record("stored_settings_loaded", unsaved_settings_discarded=any(
             live["queries"][command] != before["queries"][command] for command in ("CAL? 0", "INSTR:RS485?")))
         record("reset_requested")
-        reset_to_bootloader(connection, identity.split(",")[3])
+        reset_to_bootloader(connection, running_version)
         # Closing drops DTR and purges unfinished USB traffic in new firmware.
         # Keep this handle open until the command has reset the application.
         deadline = time.monotonic() + 12
@@ -189,12 +218,14 @@ def update(args):
         ports = [p for p in list_ports.comports() if p.serial_number == before["usb_serial"]]
         if len(ports) == 1:
             try:
-                after = snapshot(ports[0].device, args.serial, before["usb_serial"])
+                after = snapshot(ports[0].device, args.serial, before["usb_serial"],
+                                 reload_settings=tuple(map(int, args.version[1:].split('.'))) >= (5, 2, 0))
                 break
             except (RuntimeError, serial.SerialException):
                 if getattr(args, 'provision_serial', False):
                     try:
-                        provision(ports[0].device, args.serial, before['usb_serial'], before['usb_location'])
+                        provision(ports[0].device, args.serial, before['usb_serial'], before['usb_location'],
+                                  hardware_revision=getattr(args, 'hardware_revision', None))
                         record('serial_provisioned', serial=args.serial)
                     except (RuntimeError, serial.SerialException):
                         pass
@@ -203,14 +234,24 @@ def update(args):
         record("application_timeout")
         raise RuntimeError(f"Application did not return after upload; inspect {records}")
     (records / "after.json").write_text(json.dumps(after, indent=2) + "\n", encoding="utf-8")
-    if after["identity"].split(",")[3] != args.version:
+    if firmware_version(after["identity"]) != args.version:
         raise RuntimeError(f"Running version does not match {args.version}: {after['identity']}")
-    for command in ("CAL? 0", "INSTR:RS485?"):
-        if after["queries"][command] != before["queries"][command] and not args.allow_settings_reset:
+    if tuple(map(int, args.version[1:].split('.'))) >= (5, 4, 0):
+        expected_hardware = revisions(before['identity'])[1] or '1.0'
+        if expected_hardware == 'UNASSIGNED' and getattr(args, 'provision_serial', False):
+            expected_hardware = args.hardware_revision
+        if revisions(after['identity'])[1] != expected_hardware:
+            raise RuntimeError('Persistent hardware revision changed during update')
+    expected = {'CAL? 0': before['queries']['CAL? 0'], 'INSTR:RS485?': expected_address}
+    for command, wanted in expected.items():
+        if after["queries"][command] != wanted and not args.allow_settings_reset:
             raise RuntimeError(f"Persistent settings changed: {command}; backups are in {records}")
     if "finished!" not in flash_output and "Download done." not in flash_output:
         raise RuntimeError(f"dfu-util failed (exit {flashed.returncode}); inspect {records}")
-    record("application_verified", identity=after["identity"], port=after["port"], settings_preserved=all(after["queries"][c] == before["queries"][c] for c in ("CAL? 0", "INSTR:RS485?")))
+    record("application_verified", identity=after["identity"], port=after["port"],
+           settings_preserved=all(after['queries'][c] == value for c, value in expected.items()),
+           address_before=before['queries']['INSTR:RS485?'], address_after=after['queries']['INSTR:RS485?'],
+           address_migrated=expected_address != before['queries']['INSTR:RS485?'])
     print(f"Verified {after['identity']} on {after['port']}; settings verification complete", flush=True)
     print(f"Upload records: {records}", flush=True)
 
@@ -231,11 +272,12 @@ if __name__ == "__main__":
     parser.add_argument("--version", default=version)
     parser.add_argument("--usb-serial")
     parser.add_argument("--provision-serial", action="store_true", help="Explicitly provision the verified target after its first common-image update")
+    parser.add_argument("--hardware-revision", help="Actual PCB major.minor for explicit V5.4+ identity provisioning")
     parser.add_argument("--allow-settings-reset", action="store_true", help="Allow intentional new-format defaults; before/after values are backed up")
     parser.add_argument("--binary", type=Path, default=root / "build" / "release" / "firmware.bin")
     parser.add_argument("--dfu-util", type=Path, default=cached_dfu / "modern" / "dfu-util.exe")
     parser.add_argument("--maple-dfu-util", type=Path, default=cached_dfu / "maple" / "dfu-util.exe")
-    allowed = {action.dest for action in parser._actions} - {"help", "config", "provision_serial", "allow_settings_reset"}
+    allowed = {action.dest for action in parser._actions} - {"help", "config", "provision_serial", "allow_settings_reset", "hardware_revision"}
     if set(config) - allowed:
         parser.error("Unknown or unsafe local configuration keys")
     parser.set_defaults(**config)
@@ -244,8 +286,14 @@ if __name__ == "__main__":
         setattr(args, key, Path(getattr(args, key)))
     if not args.port or not args.serial or not args.usb_serial:
         parser.error("port, serial and usb_serial are required (CLI or local config)")
-    if not isinstance(args.serial, str) or not re.fullmatch(r"[0-9]{4}", args.serial):
-        parser.error("serial must be a string containing exactly four digits")
+    try:
+        validate_serial(args.serial)
+        if args.provision_serial and tuple(map(int, args.version[1:].split('.'))) >= (5, 5, 0):
+            validate_serial(args.serial, allow_legacy=False)
+    except RuntimeError as error:
+        parser.error(str(error))
     if not isinstance(args.port, str) or not isinstance(args.usb_serial, str):
         parser.error("port and usb_serial must be strings")
+    if args.provision_serial and tuple(map(int, args.version[1:].split('.'))) >= (5, 4, 0) and not args.hardware_revision:
+        parser.error("--hardware-revision is required with --provision-serial for V5.4.0 and later")
     update(args)

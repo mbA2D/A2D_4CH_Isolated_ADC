@@ -13,7 +13,7 @@ void a2d_writer_uint(A2D_Writer *writer, uint32_t value) {
     while (count) byte(writer, (uint8_t)digits[--count]);
 }
 void a2d_writer_float(A2D_Writer *writer, float value, unsigned digits) {
-    if (digits > 5 || !isfinite(value) || fabsf(value) > 4294967040.0f) return;
+    if (digits > 6 || !isfinite(value) || fabsf(value) > 4294967040.0f) return;
     double number = value;
     if (number < 0) { byte(writer, '-'); number = -number; }
     uint32_t scale = 1;

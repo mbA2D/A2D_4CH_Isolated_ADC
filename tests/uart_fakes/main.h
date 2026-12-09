@@ -7,12 +7,15 @@ typedef struct {volatile uint32_t CCR,CNDTR;uintptr_t CPAR,CMAR;} DMA_Channel_Ty
 typedef struct {volatile uint32_t ISR,IFCR;} DMA_TypeDef;
 typedef struct {volatile uint32_t CTRL,CYCCNT;} DWT_Type;
 typedef struct {volatile uint32_t DEMCR;} CoreDebug_Type;
+typedef struct {volatile uint32_t CR1,PSC,ARR,CCR4,CCMR2,CCER,EGR,CNT,SR;} TIM_TypeDef;
+typedef struct {uint32_t Pin,Mode,Speed;} GPIO_InitTypeDef;
 typedef struct {USART_TypeDef *Instance;struct {uint32_t BaudRate;} Init;} UART_HandleTypeDef;
 extern USART_TypeDef fake_usart;
 extern DMA_Channel_TypeDef fake_channel;
 extern DMA_TypeDef fake_dma;
 extern DWT_Type fake_dwt;
 extern CoreDebug_Type fake_debug;
+extern TIM_TypeDef fake_timer;
 extern UART_HandleTypeDef huart3;
 extern uint32_t SystemCoreClock;
 #define USART3 (&fake_usart)
@@ -20,6 +23,18 @@ extern uint32_t SystemCoreClock;
 #define DMA1 (&fake_dma)
 #define DWT (&fake_dwt)
 #define CoreDebug (&fake_debug)
+#define TIM3 (&fake_timer)
+#define TIM_CR1_CEN 1U
+#define TIM_CR1_OPM 8U
+#define TIM_CR1_ARPE 128U
+#define TIM_CCMR2_OC4M_0 (1U<<12)
+#define TIM_CCMR2_OC4M_1 (1U<<13)
+#define TIM_CCMR2_OC4M_2 (1U<<14)
+#define TIM_CCER_CC4E (1U<<12)
+#define TIM_EGR_UG 1U
+#define TIM_SR_UIF 1U
+#define GPIO_MODE_AF_PP 2U
+#define GPIO_SPEED_FREQ_HIGH 3U
 #define CoreDebug_DEMCR_TRCENA_Msk (1U<<24)
 #define DWT_CTRL_CYCCNTENA_Msk 1U
 #define USART_SR_PE 1U
@@ -50,6 +65,9 @@ extern uint32_t SystemCoreClock;
 #define GPIO_PIN_SET 1
 #define HAL_OK 0
 #define __HAL_RCC_DMA1_CLK_ENABLE() ((void)0)
+#define __HAL_RCC_TIM3_CLK_ENABLE() ((void)0)
+#define __HAL_RCC_TIM3_FORCE_RESET() ((void)0)
+#define __HAL_RCC_TIM3_RELEASE_RESET() ((void)0)
 #define SET_BIT(reg,bits) ((reg)|=(bits))
 #define CLEAR_BIT(reg,bits) ((reg)&=~(bits))
 uint32_t fake_read(volatile uint32_t *reg);
@@ -60,4 +78,6 @@ void HAL_NVIC_SetPriority(int irq,int priority,int sub);
 void HAL_NVIC_EnableIRQ(int irq);
 int HAL_UART_Transmit(UART_HandleTypeDef *,uint8_t *,uint16_t,uint32_t);
 void HAL_GPIO_WritePin(int,int,int);
+void HAL_GPIO_Init(int,GPIO_InitTypeDef *);
+void A2D_clock_start(void);
 #endif

@@ -1,3 +1,7 @@
+> Historical V5.0.0 behavior. V5.3.0 retains these USB error-queue rules but adds
+> addressed RS485 OK/ERR completion replies and a 400 ms controller timeout.
+> See the [current manual](manual.md#errors) for current codes and behavior.
+
 # Queried errors — V5.0.0
 
 The firmware sends text only in response to a query. Valid setters are silent.
@@ -15,7 +19,7 @@ it does not change calibration, identity, address or ADC configuration.
 For example, send each command on its own line:
 
 ```text
-INSTR:RS485:SET 32
+INSTR:RS485:SET 33
 SYST:ERR?
 ```
 

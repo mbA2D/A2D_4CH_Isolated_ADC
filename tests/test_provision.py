@@ -41,13 +41,14 @@ class ProvisionTests(unittest.TestCase):
             self.execute(["A2D Electronics,4CH Isolated ADC,0001,V3.0.0"])
 
     def test_new_provisioning_only_reads_query_replies(self):
-        after = "A2D Electronics,4CH Isolated ADC,0003,V5.0.0"
-        for before in (after, after.replace("0003", "UNASSIGNED")):
-            result, c = self.execute([before, '0,"No error"', after, after, '0,"No error"'])
-            self.assertTrue(result["passed"])
-            self.assertEqual([a.args[0] for a in c.write.call_args_list],
-                [b"*IDN?\n", b"*CLS\n", b"SYST:SER:SET 0003\n", b"SYST:ERR?\n",
-                 b"*IDN?\n", b"*RST\n", b"*IDN?\n", b"SYST:ERR?\n"])
+        for version in ("V5.0.0", "V5.0.1"):
+            after = "A2D Electronics,4CH Isolated ADC,0003," + version
+            for before in (after, after.replace("0003", "UNASSIGNED")):
+                result, c = self.execute([before, '0,"No error"', after, after, '0,"No error"'])
+                self.assertTrue(result["passed"])
+                self.assertEqual([a.args[0] for a in c.write.call_args_list],
+                    [b"*IDN?\n", b"*CLS\n", b"SYST:SER:SET 0003\n", b"SYST:ERR?\n",
+                     b"*IDN?\n", b"*RST\n", b"*IDN?\n", b"SYST:ERR?\n"])
 
     def test_new_queued_failure_cannot_report_success(self):
         before = "A2D Electronics,4CH Isolated ADC,UNASSIGNED,V5.0.0"

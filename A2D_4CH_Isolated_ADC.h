@@ -19,6 +19,7 @@ bool a2d_board_init(A2D_Board *board, A2D_I2c *i2c);
 bool a2d_board_reset(A2D_Board *board);
 float a2d_board_measure_voltage(A2D_Board *board, uint8_t channel);
 float a2d_board_measure_raw_voltage(A2D_Board *board, uint8_t channel);
+bool a2d_board_measure_group(A2D_Board *board, uint8_t mask, bool raw, float values[4]);
 bool a2d_board_calibrate(A2D_Board *board, uint8_t channel, float actual1, float measured1, float actual2, float measured2);
 void a2d_board_reset_calibration(A2D_Board *board, uint8_t channel);
 void a2d_board_reset_all_calibration(A2D_Board *board);
@@ -34,12 +35,14 @@ bool a2d_board_get_configuration(A2D_Board *board, uint8_t channel, uint8_t *gai
 void a2d_board_set_rs485_receive(A2D_Board *board, bool receive);
 void a2d_board_set_address(A2D_Board *board, uint8_t address);
 bool a2d_board_save_address(A2D_Board *board);
-bool a2d_board_reserve_request_ids(A2D_Board *board, uint32_t *first, uint32_t *last);
 uint8_t a2d_board_address(const A2D_Board *board);
 void a2d_board_set_led(A2D_Board *board, bool on);
 const char *a2d_board_serial(A2D_Board *board);
 uint32_t a2d_board_serial_number(const A2D_Board *board);
-bool a2d_board_provision_serial(A2D_Board *board, uint16_t serial);
+uint32_t a2d_board_hardware(const A2D_Board *board);
+bool a2d_board_provision_serial(A2D_Board *board, uint32_t serial, uint32_t hardware);
+bool a2d_board_identity_locked(const A2D_Board *board);
+bool a2d_board_lock_identity(A2D_Board *board);
 bool a2d_board_initialize_settings(A2D_Board *board);
 
 #ifdef __cplusplus

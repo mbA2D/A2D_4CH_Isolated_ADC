@@ -87,8 +87,8 @@ def run(args):
         report['checks'].append('100 immediate closed-write/open cycles leave address unchanged')
 
         # Cancel both the outstanding remote query and its already-buffered setter.
-        rig.command('INSTR:RS485:SET 0')
-        rig.address = '0'
+        rig.command('INSTR:RS485:SET 1')
+        rig.address = '1'
         for mode in ('dtr', 'close', 'explicit_close'):
             rig.send(b'MEAS:VOLT? 5\nINSTR:RS485:SET 31\n')
             time.sleep(0.05)
@@ -127,7 +127,7 @@ def run(args):
         rig.c.reset_input_buffer()
         rig.buffer.clear()
         rig.c.dtr = True
-        rig.query('INSTR:RS485?', '0')
+        rig.query('INSTR:RS485?', '1')
         rig.check_canaries()
         report['checks'].append('unread USB replies discarded before the new session reply')
         rig.restore()

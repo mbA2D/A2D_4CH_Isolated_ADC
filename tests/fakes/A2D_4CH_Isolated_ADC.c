@@ -1,13 +1,16 @@
 #include "A2D_4CH_Isolated_ADC.h"
+#include "A2D_Serial.h"
 #include <math.h>
 #include <string.h>
 
 void a2d_fake_board_defaults(A2D_Board *board) {
     memset(board, 0, sizeof(*board));
+    board->address = 1;
     board->serial_value = 2;
+    board->hardware = 0x00010000UL;
     strcpy(board->serial_text, "0002");
     board->io_ok = board->storage_ok = board->receive = true;
-    board->next_reserved = 1;
+    board->identity_locked = true;
     board->failing_channel = board->calibration_channel = 255;
     board->voltage_scale = board->cal_gain = 1.0f;
 }
@@ -19,6 +22,13 @@ float a2d_board_measure_voltage(A2D_Board *board, uint8_t channel) {
 }
 float a2d_board_measure_raw_voltage(A2D_Board *board, uint8_t channel) {
     return channel == board->failing_channel ? NAN : (channel + 1) * 0.1f;
+}
+bool a2d_board_measure_group(A2D_Board *board, uint8_t mask, bool raw, float values[4]) {
+    for (uint8_t i = 0; i < 4; ++i) if (mask & (1U << i)) {
+        values[i] = raw ? a2d_board_measure_raw_voltage(board,i) : a2d_board_measure_voltage(board,i);
+        if (!isfinite(values[i])) return false;
+    }
+    return true;
 }
 bool a2d_board_calibrate(A2D_Board *board, uint8_t channel, float actual1, float measured1, float actual2, float measured2) {
     ++board->calibration_calls;
@@ -38,22 +48,26 @@ bool a2d_board_set_data_rate(A2D_Board *board, uint8_t channel, uint8_t rate) { 
 bool a2d_board_set_mode(A2D_Board *board, uint8_t channel, uint8_t mode) { board->modes[channel] = mode; return board->io_ok; }
 bool a2d_board_trigger(A2D_Board *board) { ++board->trigger_calls; return board->io_ok; }
 void a2d_board_set_rs485_receive(A2D_Board *board, bool receive) { board->receive = receive; }
-void a2d_board_set_address(A2D_Board *board, uint8_t address) { board->address = address; }
+void a2d_board_set_address(A2D_Board *board, uint8_t address) { if (address >= 1 && address <= 32) board->address = address; }
 bool a2d_board_save_address(A2D_Board *board) { ++board->address_saves; return board->storage_ok; }
-bool a2d_board_reserve_request_ids(A2D_Board *board, uint32_t *first, uint32_t *last) {
-    if (!board->storage_ok || !board->next_reserved) return false;
-    *first = board->next_reserved; *last = *first + 65535; board->next_reserved = *last + 1;
-    return true;
-}
 uint8_t a2d_board_address(const A2D_Board *board) { return board->address; }
 void a2d_board_set_led(A2D_Board *board, bool on) { board->led = on; }
 const char *a2d_board_serial(A2D_Board *board) { return board->serial_text; }
 uint32_t a2d_board_serial_number(const A2D_Board *board) { return board->serial_value; }
-bool a2d_board_provision_serial(A2D_Board *board, uint16_t serial) {
-    if (!board->storage_ok || (board->serial_value != 0xffffffffUL && board->serial_value != serial)) return false;
-    board->serial_value = serial; board->serial_text[4] = 0;
-    for (int i = 3; i >= 0; --i) { board->serial_text[i] = (char)('0' + serial % 10); serial /= 10; }
+uint32_t a2d_board_hardware(const A2D_Board *board) { return board->hardware; }
+bool a2d_board_provision_serial(A2D_Board *board, uint32_t serial, uint32_t hardware) {
+    if (!board->storage_ok || a2d_board_identity_locked(board)) return false;
+    board->serial_value = serial; board->hardware = hardware;
+    board->identity_locked = false;
+    a2d_serial_format(serial, board->serial_text);
     return true;
+}
+bool a2d_board_identity_locked(const A2D_Board *board) {
+    return board->serial_value != UINT32_MAX && board->identity_locked;
+}
+bool a2d_board_lock_identity(A2D_Board *board) {
+    if (!board->storage_ok || board->serial_value == UINT32_MAX || !(board->hardware >> 16)) return false;
+    board->identity_locked = true; return true;
 }
 bool a2d_board_initialize_settings(A2D_Board *board) { return board->storage_ok; }
 

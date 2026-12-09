@@ -20,11 +20,11 @@ def run(args):
     try:
         rig = Rig(args, report)
         factory = ",".join(["0.00000,2.81818"] * 4)
-        if rig.baseline_cal != factory or rig.baseline_address != "0":
+        if rig.baseline_cal != factory or rig.baseline_address != "1":
             raise RuntimeError("This test restores known nominal development-unit settings")
         rig.install_canaries()
-        rig.command("INSTR:RS485:SET 0")
-        rig.address = "0"
+        rig.command("INSTR:RS485:SET 1")
+        rig.address = "1"
         invalid_points = (
             "-0.0001,0,5,2", "0,0,5.0001,2", "0,0.23,5,2.0481",
             "0,-2.0481,5,2", "0,0,2,1", "0,0,4,1", "0,1,2.5,0",
@@ -46,7 +46,7 @@ def run(args):
             "INSTR:DR 0,0", "INSTR:DR 14,0", "INSTR:DR 16,0", "INSTR:DR 59,0",
             "INSTR:DR 61,0", "INSTR:DR 239,0", "INSTR:DR 241,0",
             "INSTR:MODE -1,0", "INSTR:MODE 2,0", "INSTR:MODE 256,0",
-            "INSTR:RS485:SET -1", "INSTR:RS485:SET 32", "INSTR:RS485:SET 256",
+            "INSTR:RS485:SET -1", "INSTR:RS485:SET 0", "INSTR:RS485:SET 33", "INSTR:RS485:SET 256",
             "MEAS:VOLT? -1", "MEAS:VOLT? 129", "MEAS:VOLT:ADC? 256",
             "CAL? -1", "CAL:RESET 129", "CAL:SAVE 256", "INSTR:GAIN 2,129",
         )
@@ -62,11 +62,11 @@ def run(args):
             rig.command(line)
             rig.vector("MEAS:VOLT:ADC? 0")
             report["checks"].append("accepted: " + line)
-        for address in (31, 0):
+        for address in (32, 1):
             rig.command(f"INSTR:RS485:SET {address}")
             rig.address = str(address)
             rig.query("INSTR:RS485?", str(address))
-            if address == 31:
+            if address == 32:
                 for channel in (0, 1, 4, 125, 128):
                     answer = [float(v) for v in rig.query(f"MEAS:VOLT? {channel}").split(",")]
                     if not all(math.isfinite(v) for v in answer):
@@ -100,10 +100,10 @@ def run(args):
         # Reconstruct known defaults rather than importing rounded display coefficients.
         rig.command("CAL:RESET 0")
         rig.command("CAL:SAVE 0")
-        rig.command("INSTR:RS485:SET 0")
+        rig.command("INSTR:RS485:SET 1")
         rig.command("*RST")
         rig.query("CAL? 0", factory)
-        rig.query("INSTR:RS485?", "0")
+        rig.query("INSTR:RS485?", "1")
         report["checks"].append("nominal stored calibration/address restored")
         report["passed"] = True
     finally:

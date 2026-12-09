@@ -42,7 +42,7 @@ def run(args):
             "CAL:VOLT 1 0 0 2.75 1", "SYST:SER:SET ,0003,", "SYST:BOOT ,",
             "SYST:BOOT;", "*RST;", "CAL:RESET 0;*IDN?",
             "INSTR:GAIN 8,0;INSTR:GAIN? 0", "INSTR:GAIN 8,0;",
-            "INSTR:RS485:SET 0;*IDN?", "*IDN?;*RST", "INSTR:GAIN? 0;",
+            "INSTR:RS485:SET 1;*IDN?", "*IDN?;*RST", "INSTR:GAIN? 0;",
             "meas:volt? 0", "Meas:Volt? 0", "instr:gain? 0", ":MEAS:VOLT? 0",
             "MEAS:VOLT? ,0", "MEAS:VOLT? 0,", "CAL? 0,,", "*IDN? ,",
         )
@@ -76,9 +76,9 @@ def run(args):
                 raise RuntimeError("Separate coalesced command lines lost reply ordering")
         report["checks"].append("fragmented headers and multiple separate LF lines retain framing and reply order")
 
-        # Only address0 is a USB-to-RS485 master. Keep the calibration canary.
-        rig.command("INSTR:RS485:SET 0")
-        rig.address = "0"
+        # Only address1 is a USB-to-RS485 master. Keep the calibration canary.
+        rig.command("INSTR:RS485:SET 1")
+        rig.address = "1"
         rig.check_canaries()
         then = time.monotonic()
         rig.query("MEAS:VOLT? 5", 1101)

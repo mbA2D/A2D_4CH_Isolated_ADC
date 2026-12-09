@@ -1,0 +1,656 @@
+{
+  "time_utc": "2026-11-24T15:26:03.683076+00:00",
+  "version": "V5.3.0",
+  "status": "unreleased, uncommitted development",
+  "branch": "rs485-local-channels",
+  "baud_8N1": 230400,
+  "reply_deadline_ms": 300,
+  "controller_timeout_ms": 400,
+  "recovery_quiet_ms": 100,
+  "image": {
+    "version": "V5.3.0",
+    "baud": 230400,
+    "binary": "D:\\Documents\\A2D\\Projects\\003 - Isolated 4CH ADC\\Validation\\2026-11-24_ID_Free_RS485\\candidate-retained-config\\firmware.bin",
+    "sha256": "ef155a7d227f11fa9cf135f0690b6a22ce029de8d4b05fa212d68d9f66d282ce",
+    "bytes": 44716,
+    "uploads": {
+      "0003": {
+        "after_snapshot": "D:\\Documents\\A2D\\Projects\\003 - Isolated 4CH ADC\\Validation\\2026-11-24_ID_Free_RS485\\normal-restored\\uploads\\0003\\uploads\\20261124T152504Z\\after.json",
+        "after_snapshot_sha256": "81a148593b198a768211049de45c77cf58b16cca5ef73ec19d88e337702f0441",
+        "sha256": "ef155a7d227f11fa9cf135f0690b6a22ce029de8d4b05fa212d68d9f66d282ce",
+        "usb_serial": "4977386D3659",
+        "usb_location": "1-10.4.1.1.1.4"
+      },
+      "0001": {
+        "after_snapshot": "D:\\Documents\\A2D\\Projects\\003 - Isolated 4CH ADC\\Validation\\2026-11-24_ID_Free_RS485\\normal-restored\\uploads\\0001\\uploads\\20261124T152510Z\\after.json",
+        "after_snapshot_sha256": "8ee17c6a1d10e0f8871b68bd07b3279c0f6326a76e58d69ad9f0aca263d853ae",
+        "sha256": "ef155a7d227f11fa9cf135f0690b6a22ce029de8d4b05fa212d68d9f66d282ce",
+        "usb_serial": "4976386E3659",
+        "usb_location": "1-10.4.1.1.1.1"
+      }
+    }
+  },
+  "source_manifest": {
+    "file": "qualified-sources.json",
+    "count": 230,
+    "sha256": "458a0d94115f7218412d1536525ddfa35602449f50a1fdc995ae6636ae0753b7"
+  },
+  "checks": {
+    "native": "All portable SCPI, application, USB/UART/clock, ADC, persistence and C example checks passed",
+    "python_tests": 50,
+    "normal_image_has_no_diagnostic_hooks": true
+  },
+  "functional": {
+    "time_utc": "2026-11-24T15:21:08.632868+00:00",
+    "passed": true,
+    "restored": true,
+    "cycles_per_direction": 240,
+    "scope": "Real two-board RS485 link over the shared USB hub; restore original addresses/settings",
+    "before": {
+      "0003": {
+        "time_utc": "2026-11-24T15:21:08.804124+00:00",
+        "port": "COM10",
+        "usb_serial": "4977386D3659",
+        "usb_location": "1-10.4.1.1.1.4",
+        "identity": "A2D Electronics,4CH Isolated ADC,0003,V5.3.0",
+        "settings_view": "live",
+        "queries": {
+          "INSTR:RS485?": "1",
+          "CAL? 0": "0.00000,2.81818,0.00000,2.81818,0.00000,2.81818,0.00000,2.81818",
+          "MEAS:VOLT? 0": "0.0000,0.0000,0.0000,0.0004",
+          "MEAS:VOLT:ADC? 0": "0.0000,0.0000,0.0000,0.0001"
+        },
+        "configuration": {
+          "GAIN": [
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "DR": [
+            "15",
+            "15",
+            "15",
+            "15"
+          ],
+          "MODE": [
+            "1",
+            "1",
+            "1",
+            "1"
+          ]
+        }
+      },
+      "0001": {
+        "time_utc": "2026-11-24T15:21:09.233654+00:00",
+        "port": "COM9",
+        "usb_serial": "4976386E3659",
+        "usb_location": "1-10.4.1.1.1.1",
+        "identity": "A2D Electronics,4CH Isolated ADC,0001,V5.3.0",
+        "settings_view": "live",
+        "queries": {
+          "INSTR:RS485?": "1",
+          "CAL? 0": "0.00053,2.83073,-0.00093,2.82885,0.00052,2.81886,0.00002,2.81292",
+          "MEAS:VOLT? 0": "-0.0013,0.0028,-0.0015,0.0001",
+          "MEAS:VOLT:ADC? 0": "0.0001,0.0001,0.0000,0.0001"
+        },
+        "configuration": {
+          "GAIN": [
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "DR": [
+            "15",
+            "15",
+            "15",
+            "15"
+          ],
+          "MODE": [
+            "1",
+            "1",
+            "1",
+            "1"
+          ]
+        }
+      }
+    },
+    "after": {
+      "0003": {
+        "*IDN?": "A2D Electronics,4CH Isolated ADC,0003,V5.3.0",
+        "INSTR:RS485?": "1",
+        "CAL? 0": "0.00000,2.81818,0.00000,2.81818,0.00000,2.81818,0.00000,2.81818",
+        "INSTR:GAIN? 0": "1,1,1,1",
+        "INSTR:DR? 0": "15,15,15,15",
+        "INSTR:MODE? 0": "1,1,1,1",
+        "MEAS:VOLT? 0": "0.0000,0.0000,0.0000,0.0004",
+        "SYST:ERR?": "0,\"No error\""
+      },
+      "0001": {
+        "*IDN?": "A2D Electronics,4CH Isolated ADC,0001,V5.3.0",
+        "INSTR:RS485?": "1",
+        "CAL? 0": "0.00053,2.83073,-0.00093,2.82885,0.00052,2.81886,0.00002,2.81292",
+        "INSTR:GAIN? 0": "1,1,1,1",
+        "INSTR:DR? 0": "15,15,15,15",
+        "INSTR:MODE? 0": "1,1,1,1",
+        "MEAS:VOLT? 0": "-0.0013,0.0028,-0.0015,0.0001",
+        "SYST:ERR?": "0,\"No error\""
+      }
+    },
+    "seconds": 100.494,
+    "counts": {
+      "USB_query_replies": 7514,
+      "forwarded_queries": 2882,
+      "remote_USB_comparisons": 2138,
+      "forwarded_setter_checks": 72,
+      "ordered_burst_replies": 96,
+      "simultaneous_USB_RS485_rounds": 200,
+      "highest_address_channel_checks": 48,
+      "all_address_checked_setters": 496,
+      "all_address_channel_matrix_boards": 62
+    },
+    "directions": [
+      {
+        "master": "0003",
+        "peer": "0001",
+        "address": 2,
+        "readings": {
+          "1": -0.0013,
+          "2": 0.0028,
+          "3": -0.0015,
+          "4": 0.0003
+        },
+        "missing_peer_seconds": 0.402
+      },
+      {
+        "master": "0003",
+        "peer": "0001",
+        "matrix": "USB channels5..128 / RS485 destinations2..32, local channels1..4",
+        "passed": true
+      },
+      {
+        "master": "0001",
+        "peer": "0003",
+        "address": 2,
+        "readings": {
+          "1": 0.0,
+          "2": 0.0,
+          "3": 0.0,
+          "4": 0.0004
+        },
+        "missing_peer_seconds": 0.402
+      },
+      {
+        "master": "0001",
+        "peer": "0003",
+        "matrix": "USB channels5..128 / RS485 destinations2..32, local channels1..4",
+        "passed": true
+      }
+    ],
+    "forwarded_query_latency_ms": {
+      "median": 2.562,
+      "maximum": 3.529
+    }
+  },
+  "throughput": {
+    "passed": true,
+    "restored": true,
+    "scope": "128 transactions per scan;8 actual inputs on2 boards;124 remote reads repeat one peer",
+    "directions": [
+      {
+        "master": "0003",
+        "peer": "0001",
+        "scans": 100,
+        "readings": 12800,
+        "median_scan_ms": 338.825,
+        "max_scan_ms": 370.661,
+        "minimum_observed_equivalent_hz": 2.698
+      },
+      {
+        "master": "0001",
+        "peer": "0003",
+        "scans": 100,
+        "readings": 12800,
+        "median_scan_ms": 335.08,
+        "max_scan_ms": 343.574,
+        "minimum_observed_equivalent_hz": 2.911
+      }
+    ]
+  },
+  "deadline": {
+    "passed": true,
+    "diagnostic_version": "V5.3.1",
+    "diagnostic_image": {
+      "version": "V5.3.1",
+      "binary": "D:\\Documents\\A2D\\Projects\\003 - Isolated 4CH ADC\\Validation\\2026-11-24_ID_Free_RS485\\diagnostic\\firmware.bin",
+      "sha256": "42759b47edeb5d84eae534eb2cfeac20934572de83364cac4ad85baa4b76ebbb",
+      "bytes": 46588,
+      "test_source_hashes": {
+        "A2D_Application.c": "954f748f81e15083745a96645ff025585aaa07fbd68a3ff063101e00d6c632ec",
+        "A2D_BoardConfig.h": "18fab651b957eda783a4d9d7a810921465e9044ef03387895656ea484bbbb505",
+        "hal/src/uart.c": "c3639b5389160353d5cf86a97563eefe04a3b879729f2b2232f5863c044c3e8f",
+        "firmware/app.c": "5f42e6c52a708bbd0b66c0f7395f165f9f3161c2db2197eee40fde736e008f0a"
+      }
+    },
+    "counts": {
+      "USB_query_replies": 2430,
+      "completion_replies": 1368,
+      "explicit_error_replies": 18,
+      "immediate_not_ready_replies": 858,
+      "fresh_parallel_groups": 180,
+      "expired_queued_setters_rejected": 2
+    },
+    "cases": [
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "address_save_completion",
+        "host_ms": 26.331900153309107
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "fresh_four_adc_group",
+        "rate_sps": 15,
+        "samples": 30,
+        "median_host_ms": 72.729,
+        "max_host_ms": 75.329
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "fresh_four_adc_group",
+        "rate_sps": 60,
+        "samples": 30,
+        "median_host_ms": 24.361,
+        "max_host_ms": 26.086
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "fresh_four_adc_group",
+        "rate_sps": 240,
+        "samples": 30,
+        "median_host_ms": 12.421,
+        "max_host_ms": 18.649
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "all_adcs_not_ready",
+        "host_ms": 4.680899903178215
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "bounded_delay",
+        "delay_ms": 0,
+        "host_ms": 2.4584000930190086
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "bounded_delay",
+        "delay_ms": 50,
+        "host_ms": 51.62149993702769
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "bounded_delay",
+        "delay_ms": 120,
+        "host_ms": 121.99879996478558
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "bounded_delay",
+        "delay_ms": 250,
+        "host_ms": 252.05230014398694
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "bounded_delay",
+        "delay_ms": 280,
+        "host_ms": 281.851900042966
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "late_reply_suppressed",
+        "delay_ms": 300,
+        "host_ms": 401.23589988797903
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "late_reply_suppressed",
+        "delay_ms": 350,
+        "host_ms": 401.01690008305013
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "late_reply_suppressed",
+        "delay_ms": 500,
+        "host_ms": 400.8522001095116
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "masked_interrupt_hardware_cutoff",
+        "stall_ms": 350,
+        "probe": [
+          0,
+          1,
+          0,
+          298,
+          350,
+          1,
+          0,
+          1
+        ],
+        "host_ms": 400.6828998681158
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "masked_interrupt_hardware_cutoff",
+        "stall_ms": 500,
+        "probe": [
+          0,
+          1,
+          0,
+          298,
+          501,
+          1,
+          0,
+          1
+        ],
+        "host_ms": 400.7401999551803
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "flash_stall_hardware_cutoff",
+        "probe": [
+          290,
+          1,
+          0,
+          4294967295,
+          314,
+          1,
+          3,
+          1
+        ],
+        "host_ms": 401.1144998949021
+      },
+      {
+        "controller": "0003",
+        "peer": "0001",
+        "case": "framing_and_partial_command_recovery",
+        "passed": true
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "address_save_completion",
+        "host_ms": 26.435100007802248
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "fresh_four_adc_group",
+        "rate_sps": 15,
+        "samples": 30,
+        "median_host_ms": 69.093,
+        "max_host_ms": 72.768
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "fresh_four_adc_group",
+        "rate_sps": 60,
+        "samples": 30,
+        "median_host_ms": 24.229,
+        "max_host_ms": 28.593
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "fresh_four_adc_group",
+        "rate_sps": 240,
+        "samples": 30,
+        "median_host_ms": 12.391,
+        "max_host_ms": 18.498
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "all_adcs_not_ready",
+        "host_ms": 4.745400045067072
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "bounded_delay",
+        "delay_ms": 0,
+        "host_ms": 2.4329000152647495
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "bounded_delay",
+        "delay_ms": 50,
+        "host_ms": 51.6979000531137
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "bounded_delay",
+        "delay_ms": 120,
+        "host_ms": 121.94250011816621
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "bounded_delay",
+        "delay_ms": 250,
+        "host_ms": 251.93669996224344
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "bounded_delay",
+        "delay_ms": 280,
+        "host_ms": 281.93329996429384
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "late_reply_suppressed",
+        "delay_ms": 300,
+        "host_ms": 400.6713000126183
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "late_reply_suppressed",
+        "delay_ms": 350,
+        "host_ms": 400.97699989564717
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "late_reply_suppressed",
+        "delay_ms": 500,
+        "host_ms": 401.04889986105263
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "masked_interrupt_hardware_cutoff",
+        "stall_ms": 350,
+        "probe": [
+          0,
+          1,
+          0,
+          298,
+          350,
+          1,
+          0,
+          1
+        ],
+        "host_ms": 400.8462999481708
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "masked_interrupt_hardware_cutoff",
+        "stall_ms": 500,
+        "probe": [
+          0,
+          1,
+          0,
+          298,
+          500,
+          1,
+          0,
+          1
+        ],
+        "host_ms": 401.0947998613119
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "flash_stall_hardware_cutoff",
+        "probe": [
+          290,
+          1,
+          0,
+          4294967295,
+          314,
+          1,
+          3,
+          1
+        ],
+        "host_ms": 400.60429996810853
+      },
+      {
+        "controller": "0001",
+        "peer": "0003",
+        "case": "framing_and_partial_command_recovery",
+        "passed": true
+      }
+    ]
+  },
+  "final": {
+    "passed": true,
+    "restored": true,
+    "units": {
+      "0003": {
+        "single_shot": "0.0000,0.0000,0.0000,0.0004",
+        "continuous": "0.0000,0.0000,0.0000,0.0005",
+        "untriggered_read_rejected": true,
+        "configuration_read_preserves_sample": true,
+        "frozen_repeat_reads": 20,
+        "stored_after_reload": {
+          "time_utc": "2026-11-24T15:25:18.958389+00:00",
+          "port": "COM10",
+          "usb_serial": "4977386D3659",
+          "usb_location": "1-10.4.1.1.1.4",
+          "identity": "A2D Electronics,4CH Isolated ADC,0003,V5.3.0",
+          "settings_view": "stored_after_reload",
+          "queries": {
+            "INSTR:RS485?": "1",
+            "CAL? 0": "0.00000,2.81818,0.00000,2.81818,0.00000,2.81818,0.00000,2.81818",
+            "MEAS:VOLT? 0": "0.0000,0.0000,0.0000,0.0004",
+            "MEAS:VOLT:ADC? 0": "0.0000,0.0000,0.0000,0.0001"
+          },
+          "configuration": {
+            "GAIN": [
+              "1",
+              "1",
+              "1",
+              "1"
+            ],
+            "DR": [
+              "15",
+              "15",
+              "15",
+              "15"
+            ],
+            "MODE": [
+              "1",
+              "1",
+              "1",
+              "1"
+            ]
+          }
+        }
+      },
+      "0001": {
+        "single_shot": "-0.0013,0.0028,-0.0015,0.0001",
+        "continuous": "-0.0013,0.0028,-0.0015,0.0001",
+        "untriggered_read_rejected": true,
+        "configuration_read_preserves_sample": true,
+        "frozen_repeat_reads": 20,
+        "stored_after_reload": {
+          "time_utc": "2026-11-24T15:25:19.357392+00:00",
+          "port": "COM9",
+          "usb_serial": "4976386E3659",
+          "usb_location": "1-10.4.1.1.1.1",
+          "identity": "A2D Electronics,4CH Isolated ADC,0001,V5.3.0",
+          "settings_view": "stored_after_reload",
+          "queries": {
+            "INSTR:RS485?": "1",
+            "CAL? 0": "0.00053,2.83073,-0.00093,2.82885,0.00052,2.81886,0.00002,2.81292",
+            "MEAS:VOLT? 0": "-0.0013,0.0028,-0.0015,0.0001",
+            "MEAS:VOLT:ADC? 0": "0.0001,0.0001,0.0000,0.0001"
+          },
+          "configuration": {
+            "GAIN": [
+              "1",
+              "1",
+              "1",
+              "1"
+            ],
+            "DR": [
+              "15",
+              "15",
+              "15",
+              "15"
+            ],
+            "MODE": [
+              "1",
+              "1",
+              "1",
+              "1"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "evidence_folder": "../Validation/2026-11-24_ID_Free_RS485",
+  "evidence_sha256": {
+    "native-final.log": "40f414137e0a40a77de592cbfa035418447d8fa6dbfd4e9aaa480360b9ee5ebe",
+    "python-final.log": "c9a025aeb124a1c292776c1d211746ce4121b122264259f69b9ca90de00255f4",
+    "build-final.log": "d0727850737a2ea79ea060c02807e5a463a8ba933195b5e566e376f1f8842c63",
+    "qualified-functional-retained/summary.json": "6057e05008f316b13b50d37651a1a5749bc4340ab5882397a0b2b5fce07fd6ae",
+    "performance/summary.json": "d8c20a9c923914d95b213cdb63d8336061e11d7301d0a310692403109a6f2e17",
+    "deadline-bench/summary.json": "308271a96e2e0c34711dd517fd0cd45125ac05c81f41fb9bc0a28c4678ec6cf8",
+    "final-state/summary.json": "d0323f920e3390971e7f0cf3635feec79925eab969bf61d2ce5ccc7c61c43d14",
+    "original-settings.json": "979e57a5653be8e6b3f423be1a52c492ec0ad56e138be198c5d3be006d35fc2c"
+  },
+  "limitations": [
+    "Two physical boards, eight unconnected inputs; no absolute voltage accuracy qualification.",
+    "128-read scan repeats the four remote inputs 31 times; it is transaction-capacity emulation, not 128 distinct physical inputs.",
+    "32-board cable/loading/timing qualification remains open.",
+    "No external USB-RS485 adapter was available; raw frames used a temporary board bridge, with host-client tests against a fake serial connection.",
+    "The hardware timer bounds transmission; a disconnected or failed board cannot guarantee an acknowledgement. Timeout leaves mutating command outcome unknown.",
+    "Serial-format expansion remains a separate proposal."
+  ]
+}

@@ -1,4 +1,4 @@
-"""Host checks for queried SCPI errors; never expect a setter acknowledgement."""
+"""USB SCPI error checks; USB setters have no acknowledgement."""
 import json
 
 
